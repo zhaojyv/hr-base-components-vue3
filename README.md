@@ -2,13 +2,13 @@
 
 Vue 3 + Element Plus 的通用基础组件库，提供 24 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
 
-组件库不包含任何业务接口、Pinia store 或权限数据：组织树、解密、模糊查询、权限判定等业务能力统一通过**适配器（adapters）**由宿主项目注入，因此可以被多个项目复用。
+组件库不包含任何业务接口、Pinia store 或权限数据：组织树、解密、模糊查询等业务能力统一通过**适配器（adapters）**由宿主项目注入；按钮级权限由宿主把权限树传入 `BaseAuth` 完成匹配，因此可以被多个项目复用。
 
 ## 特性
 
 - **Vue 3 + Element Plus**：全部组件为 `script setup` + TypeScript 实现，模板、样式与 Element Plus 2.x 对齐。
 - **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 24 个组件，也可 `import { BaseTable } from 'base-components-vue3'` 具名使用。
-- **适配器注入解耦**：9 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询 / 权限判定，库内不写死接口地址与数据结构之外的宿主依赖。
+- **适配器注入解耦**：8 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询，库内不写死接口地址与数据结构之外的宿主依赖。
 - **未注入时安全降级**：缺失适配器只打印 `console.warn` 并展示空数据或隐藏内容，不抛错、不阻塞页面渲染。
 - **内置常见业务态**：表格分页与空态、请求加载态、远程查询防抖与请求序号防乱序、组件卸载时清理防抖定时器等。
 
@@ -79,7 +79,7 @@ import { BaseTable, BaseForm } from 'base-components-vue3'
 
 ## 适配器配置
 
-适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 9 个键，均为可选（`Partial<BaseAdapters>`），未注入时按下表安全降级，不抛错：
+适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 8 个键，均为可选（`Partial<BaseAdapters>`），未注入时按下表安全降级，不抛错：
 
 | 适配器键 | 签名 | 对应组件 | 未注入时行为 |
 | --- | --- | --- | --- |
@@ -91,7 +91,6 @@ import { BaseTable, BaseForm } from 'base-components-vue3'
 | `fuzzyMatch` | `(params: Record<string, unknown>) => Promise<响应>` | BaseFuzzyMatchEmp | `console.warn` + 空选项 |
 | `fuzzyMatchOperateType` | `(params: Record<string, unknown>) => Promise<响应>` | BaseFuzzyMatchOperateType | `console.warn` + 空选项 |
 | `queryUser` | `(params: Record<string, unknown>) => Promise<响应>` | BaseQueryEmployeeMultiple | `console.warn` + 空选项 |
-| `hasPermission` | `({ codes, type, matchType }: HasPermissionOptions) => boolean` | BaseAuth | `console.warn` + 隐藏插槽内容 |
 
 ### 响应结构约定
 
@@ -139,47 +138,31 @@ app.use(BaseComponentsVue3, {
 
 > **重要**：请通过 `app.use(BaseComponentsVue3, { adapters })` 注入全局适配器。各组件在**首次使用适配器时**经 `computed` 求值并缓存合并结果（`resolveAdapters`），已经求值过的组件不会再感知后续的 `setBaseAdapters` 调用。运行期如需调整，请改用组件 `adapter` prop（会触发重新求值），或让组件重新挂载。
 
-### BaseAuth 与权限异步加载
+### BaseAuth 权限按钮
 
-BaseAuth 只负责渲染判定结果：挂载时以及 `permission` / `type` / `matchType` 变化时调用 `hasPermission` 适配器判定。宿主的权限数据通常是异步加载的，加载完成后可通过组件暴露的 `check()` 手动刷新显隐：
+BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData` 传入，组件内部完成匹配，不依赖任何适配器：
 
 ```vue
-<BaseAuth ref="exportAuthRef" :permission="['attendance:export']" type="1">
+<BaseAuth
+	:permission="['attendance:export']"
+	:tree-data="permissionStore.permissionList"
+	:system-code="permissionStore.systemCode"
+>
 	<el-button type="primary">导出</el-button>
 </BaseAuth>
 ```
 
-```ts
-const exportAuthRef = ref()
-
-// 权限接口返回后刷新按钮显隐
-await permissionStore.loadMenuList()
-exportAuthRef.value?.check()
-```
-
-`hasPermission` 适配器可直接复用库内导出的权限树匹配工具 `checkPermissionCodes`（匹配规则：`type` 为 1 或 3 时满足任一权限，为 2 时需全部满足；`matchType` 为 `url` 按 `permissionUrl` 匹配，为 `code` 按 `permissionCode` 匹配，且只匹配 `systemCode` 相同的节点）：
-
-```ts
-import { checkPermissionCodes, type HasPermissionOptions } from 'base-components-vue3'
-import { useUserStore } from '@/stores/user'
-
-app.use(BaseComponentsVue3, {
-	adapters: {
-		// menuList / systemCode 为宿主权限 store 中的权限树与当前系统标识
-		hasPermission: (options: HasPermissionOptions) => {
-			const userStore = useUserStore()
-			return checkPermissionCodes(userStore.menuList, userStore.systemCode, options)
-		}
-	}
-})
-```
+- `permission`：权限标识列表；`type`：`1` 单个权限 / `2` 多个全部满足 / `3` 多个满足其一（默认 `1`）；`matchType`：`url` 按 `permissionUrl` 匹配（默认）/ `code` 按 `permissionCode` 匹配。
+- `treeData`：权限树，匹配时 `children` 始终递归。
+- `systemCode`（可选）：权限树混合多系统节点时传入，仅匹配本系统节点；不传则不区分系统。
+- 权限树异步加载时无需手动刷新，传入响应式数据后显隐自动更新；`checkPermissionCodes` 同时以工具函数导出，可在组件外复用同一匹配规则。
 
 ## 组件清单
 
 | 组件 | 说明 |
 | --- | --- |
 | BaseAction | 操作栏容器组件，白底操作按钮容器 |
-| BaseAuth | 权限按钮，`hasPermission` 适配器驱动，支持经 `check()` 手动刷新显隐 |
+| BaseAuth | 权限按钮，传入 `permission`、`type`、`matchType` 与权限树 `treeData`，组件内匹配并控制显隐 |
 | BaseBatchImport | 批量导入弹框，支持 `limitSize` 大小校验、按 `accept` 声明校验文件类型、模板下载与导入结果统计 |
 | BaseCompanyTree | 公司组织树选择，公司节点不可选、仅可选部门 |
 | BaseEmpty | 空状态组件，基于 `el-empty` 统一空态样式与描述 |
@@ -220,8 +203,8 @@ pnpm dev
 2. BaseTable：纯数据模式（`columns` + `data`，不传 `api` 时无分页）。
 3. BaseOrgTree：注入模拟的 `getUserOrgTree`，验证组织树加载与 `treeSubmit` 事件。
 4. BaseFuzzyMatchEmp：注入模拟的 `fuzzyMatch`，输入关键字触发远程查询。
-5. BaseAuth（未注入 `hasPermission`）：按钮应隐藏，控制台输出 `console.warn`。
-6. BaseAuth（组件级 `adapter` 注入 `hasPermission`）：按钮应显示。
+5. BaseAuth（`treeData` 命中权限）：按钮应显示。
+6. BaseAuth（`treeData` 未命中权限）：按钮应隐藏。
 
 其他可用脚本：`pnpm build`（类型检查 + 构建）、`pnpm typecheck`（仅类型检查）、`pnpm format`（Prettier 格式化）。
 
