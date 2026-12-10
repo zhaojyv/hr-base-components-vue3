@@ -24,7 +24,7 @@ npm install hr-base-components-vue3
 从 GitHub 安装：
 
 ```bash
-npm install git+https://github.com/zhaojyv/base-components-vue3.git
+npm install git+https://github.com/zhaojyv/hr-base-components-vue3.git
 ```
 
 通过 git 安装时会触发仓库声明的 `prepare` 脚本（即 `npm run build`）自动构建 `dist/`，因此首次安装需要下载 devDependencies 并完整构建一次，耗时明显长于普通依赖。构建要求 Node `^20.19.0` 或 `>=22.12.0`（Vite 8 要求），且安装环境可正常安装 devDependencies。pnpm 10+ 默认拦截依赖的构建脚本，需先执行 `pnpm approve-builds` 放行。
@@ -32,8 +32,8 @@ npm install git+https://github.com/zhaojyv/base-components-vue3.git
 若构建脚本被拦截或环境无法联网安装 devDependencies，可改为 clone 后本地构建，再以本地路径安装：
 
 ```bash
-git clone https://github.com/zhaojyv/base-components-vue3.git
-cd base-components-vue3
+git clone https://github.com/zhaojyv/hr-base-components-vue3.git
+cd hr-base-components-vue3
 pnpm install && pnpm build
 ```
 

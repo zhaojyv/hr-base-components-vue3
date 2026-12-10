@@ -1,11 +1,11 @@
 {
 	"name": "hr-base-components-vue3",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Vue 3 通用基础组件库（Base* 组件，基于 Element Plus）",
 	"author": "赵景宇 <zhaojingyu@yto.net.cn>",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/zhaojyv/base-components-vue3.git"
+		"url": "git+https://github.com/zhaojyv/hr-base-components-vue3.git"
 	},
 	"keywords": [
 		"vue",
