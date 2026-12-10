@@ -10,7 +10,7 @@ export interface BaseResolverResult {
 }
 
 export interface BaseComponentsVue3ResolverOptions {
-	/** 是否随组件自动引入对应 CSS，默认 true；若已手动全量引入 dist/style.css 可设为 false */
+	/** 是否随组件额外注入对应 CSS，默认 false（组件 JS 已自引用样式）；仅在特殊打包环境下需要时开启 */
 	importStyle?: boolean
 }
 
@@ -19,7 +19,7 @@ export interface BaseComponentsVue3ResolverOptions {
  * 用法：Components({ resolvers: [BaseComponentsVue3Resolver()] })
  */
 export function BaseComponentsVue3Resolver(options: BaseComponentsVue3ResolverOptions = {}) {
-	const { importStyle = true } = options
+	const { importStyle = false } = options
 	return {
 		type: 'component' as const,
 		resolve(name: string): BaseResolverResult | undefined {

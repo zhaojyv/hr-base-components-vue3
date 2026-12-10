@@ -33,7 +33,8 @@
 			"import": "./dist/resolver.js"
 		},
 		"./style.css": "./dist/style.css",
-		"./dist/style.css": "./dist/style.css"
+		"./dist/style.css": "./dist/style.css",
+		"./dist/components/*": "./dist/components/*"
 	},
 	"files": [
 		"dist"
