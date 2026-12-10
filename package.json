@@ -1,0 +1,67 @@
+{
+	"name": "base-components-vue3",
+	"version": "0.1.1",
+	"description": "Vue 3 通用基础组件库（Base* 组件，基于 Element Plus）",
+	"author": "赵景宇 <zhaojingyu@yto.net.cn>",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/zhaojyv/base-components-vue3.git"
+	},
+	"keywords": [
+		"vue",
+		"vue3",
+		"element-plus",
+		"component-library",
+		"base-components"
+	],
+	"sideEffects": [
+		"**/*.css"
+	],
+	"type": "module",
+	"main": "./dist/base-components-vue3.umd.cjs",
+	"module": "./dist/base-components-vue3.js",
+	"types": "./dist/index.d.ts",
+	"style": "./dist/style.css",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/base-components-vue3.js",
+			"require": "./dist/base-components-vue3.umd.cjs"
+		},
+		"./dist/style.css": "./dist/style.css"
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"dev": "vite playground --config vite.config.ts",
+		"build": "vue-tsc --noEmit && vite build",
+		"typecheck": "vue-tsc --noEmit",
+		"format": "prettier --write .",
+		"prepare": "npm run build"
+	},
+	"engines": {
+		"node": "^20.19.0 || >=22.12.0"
+	},
+	"peerDependencies": {
+		"@element-plus/icons-vue": "^2.3.2",
+		"element-plus": "^2.14.0",
+		"vue": "^3.5.0"
+	},
+	"dependencies": {
+		"dayjs": "^1.11.23"
+	},
+	"devDependencies": {
+		"@element-plus/icons-vue": "^2.3.2",
+		"@vitejs/plugin-vue": "^6.1.1",
+		"element-plus": "^2.14.9",
+		"prettier": "^3.10.2",
+		"sass": "^1.109.0",
+		"typescript": "npm:@typescript/typescript6@^6.0.2",
+		"vite": "^8.4.2",
+		"vite-plugin-dts": "^5.1.2",
+		"vue": "^3.5.47",
+		"vue-tsc": "^3.4.1"
+	},
+	"license": "MIT"
+}

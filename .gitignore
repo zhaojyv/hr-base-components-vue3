@@ -4,3 +4,6 @@ dist/
 *.local
 .vite/
 *.log
+
+# 全局 gitignore 忽略了 package.json，仓库内显式解除
+!package.json
