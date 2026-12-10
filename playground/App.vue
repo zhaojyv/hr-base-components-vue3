@@ -21,17 +21,20 @@
 			placeholder="输入关键字触发模拟查询"
 		/>
 
-		<h3>5. BaseAuth（未注入 hasPermission，应隐藏并 console.warn）</h3>
-		<BaseAuth :permission="['TEST_CODE']">
-			<el-button type="primary">不应显示</el-button>
+		<h3>5. BaseAuth（treeData 命中 attendance:export，应显示）</h3>
+		<BaseAuth
+			:permission="['attendance:export']"
+			:tree-data="authTree"
+		>
+			<el-button type="primary">应显示</el-button>
 		</BaseAuth>
 
-		<h3>6. BaseAuth（组件级 adapter 注入，应显示）</h3>
+		<h3>6. BaseAuth（treeData 不含 attendance:delete，应隐藏）</h3>
 		<BaseAuth
-			:permission="['TEST_CODE']"
-			:adapter="{ hasPermission: () => true }"
+			:permission="['attendance:delete']"
+			:tree-data="authTree"
 		>
-			<el-button type="success">应显示</el-button>
+			<el-button type="success">不应显示</el-button>
 		</BaseAuth>
 	</div>
 </template>
@@ -48,6 +51,14 @@ const tableColumns = ref([
 	{ prop: 'dept', label: '部门' }
 ])
 const emp = ref('')
+
+// 模拟权限树（含分组父节点，验证 children 递归匹配）
+const authTree = ref([
+	{
+		systemCode: 'DEMO',
+		children: [{ systemCode: 'DEMO', permissionUrl: 'attendance:export' }]
+	}
+])
 
 function onOrgSubmit(payload: unknown): void {
 	console.log('[playground] BaseOrgTree treeSubmit:', payload)

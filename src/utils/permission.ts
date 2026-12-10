@@ -1,5 +1,5 @@
 /*
- * @Description  : 权限树匹配工具（迁移自原 BaseAuth 内部逻辑，供宿主 hasPermission 适配器复用）
+ * @Description  : 权限树匹配工具（BaseAuth 内部复用，同时导出供宿主在组件外判定）
  */
 
 import type { HasPermissionOptions } from '../types/adapters'
@@ -12,7 +12,7 @@ export interface PermissionNode {
 	children?: PermissionNode[]
 }
 
-/** 单权限在树中匹配：仅匹配当前系统节点，children 始终递归 */
+/** 单权限在树中匹配：systemCode 传入时仅匹配本系统节点，children 始终递归 */
 function hasPermissionInNodes(
 	menuList: PermissionNode[],
 	systemCode: string | undefined,
@@ -20,7 +20,8 @@ function hasPermissionInNodes(
 	matchField: 'permissionUrl' | 'permissionCode'
 ): boolean {
 	return menuList.some((child) => {
-		if (child.systemCode === systemCode && child[matchField] === permission) {
+		const systemMatched = systemCode === undefined || child.systemCode === systemCode
+		if (systemMatched && child[matchField] === permission) {
 			return true
 		}
 		if (child.children && child.children.length > 0) {
@@ -33,7 +34,7 @@ function hasPermissionInNodes(
 /**
  * 按原 BaseAuth 规则判定：type 1/3 任一满足，type 2 全部满足
  * @param menuList 权限树，缺省为空数组（权限未加载时直接判定为无权限，不抛错）
- * @param systemCode 当前系统标识（限定匹配范围）
+ * @param systemCode 当前系统标识（传入时限定只匹配本系统节点；不传则不区分系统）
  * @param options 权限标识列表 + 匹配模式 + 匹配字段
  */
 export function checkPermissionCodes(

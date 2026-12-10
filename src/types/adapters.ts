@@ -8,7 +8,7 @@ export type PermissionMatchType = string | number
 /** 权限匹配字段：url 按 permissionUrl 匹配；code 按 permissionCode 匹配 */
 export type PermissionMatchField = 'url' | 'code'
 
-/** BaseAuth 权限判定适配器参数 */
+/** 权限树匹配参数（checkPermissionCodes） */
 export interface HasPermissionOptions {
 	/** 权限标识列表 */
 	codes: string[]
@@ -38,8 +38,6 @@ export interface BaseAdapters {
 	fuzzyMatchOperateType?: (params: Record<string, unknown>) => Promise<unknown>
 	/** 员工查询（BaseQueryEmployeeMultiple） */
 	queryUser?: (params: Record<string, unknown>) => Promise<unknown>
-	/** 权限判定（BaseAuth）：返回 true 显示插槽内容 */
-	hasPermission?: (options: HasPermissionOptions) => boolean
 }
 
 /** 插件安装选项 */

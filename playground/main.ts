@@ -47,7 +47,6 @@ createApp(App)
 						})
 					}, 200)
 				})
-			// 不注入 hasPermission：验证 BaseAuth 未配置适配器时静默隐藏 + console.warn
 		}
 	})
 	.mount('#app')

@@ -1,10 +1,6 @@
 <!--
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
- * @Date         : 2025-09-25 13:42:16
- * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-04 11:00:00
- * @FilePath     : /work-attendance-web/src/components/BaseAuth/index.vue
- * @Description  : 权限按钮（hasPermission 适配器驱动，支持 $refs.check() 手动刷新）
+ * @Description  : 权限按钮（宿主传入权限树 treeData，组件内完成匹配后控制显隐）
  *
 -->
 <template>
@@ -17,13 +13,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, type PropType } from 'vue'
-import { getAdapter, resolveAdapters } from '../../config'
-import type { BaseAdapters } from '../../types/adapters'
+import { computed, type PropType } from 'vue'
+import { checkPermissionCodes, type PermissionNode } from '../../utils/permission'
 
 defineOptions({ name: 'BaseAuth' })
 
 const props = defineProps({
+	/** 权限标识列表 */
 	permission: {
 		type: Array as PropType<string[]>,
 		default: () => []
@@ -39,35 +35,25 @@ const props = defineProps({
 		default: 'url',
 		validator: (val: string) => ['url', 'code'].includes(val)
 	},
-	// 组件级适配器（优先于全局配置）
-	adapter: {
-		type: Object as PropType<Partial<BaseAdapters>>,
-		default: null
+	/** 权限树（宿主从权限 store / 接口取得后传入） */
+	treeData: {
+		type: Array as PropType<PermissionNode[]>,
+		default: () => []
+	},
+	/** 当前系统标识（可选；权限树混合多系统节点时传入，限定只匹配本系统节点） */
+	systemCode: {
+		type: String,
+		default: undefined
 	}
 })
 
-/** 合并后的适配器（组件级优先） */
-const adapters = computed(() => resolveAdapters(props.adapter))
-const show = ref(false)
-
-/** 权限判定：完全委托宿主注入的 hasPermission 适配器 */
-function checkPermission(): boolean {
-	if (!props.permission || props.permission.length === 0) return false
-	const hasPermission = getAdapter(adapters.value, 'hasPermission', 'BaseAuth')
-	if (!hasPermission) return false
-	return hasPermission({ codes: props.permission, type: props.type, matchType: props.matchType })
-}
-
-watch(
-	[() => props.permission, () => props.type, () => props.matchType],
-	() => {
-		show.value = checkPermission()
-	},
-	{ deep: true, immediate: true }
+const show = computed(() =>
+	checkPermissionCodes(props.treeData, props.systemCode, {
+		codes: props.permission,
+		type: props.type,
+		matchType: props.matchType
+	})
 )
-
-// 权限数据异步加载完成后，宿主可经 $refs 调用 check() 刷新显隐
-defineExpose({ check: () => (show.value = checkPermission()) })
 </script>
 
 <style scoped lang="scss">
