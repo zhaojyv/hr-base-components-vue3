@@ -1,0 +1,12 @@
+/**
+* scss 怎么动态创建变量
+* 本来想用 @function，@for 好像不可以动态创建
+* 2020.12.19 lyt 记录
+**/
+/* 定义初始颜色
+------------------------------- */
+$color-primary: #9547ec !default;
+$color-black: #333333;
+$border-gray: #eeeeee;
+/* 强提示色（已封账提示条使用，取自原型 --danger-strong；提示条已停用保留） */
+$color-danger-strong: #fe5164;

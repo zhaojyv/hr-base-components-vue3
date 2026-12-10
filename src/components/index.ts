@@ -1,0 +1,84 @@
+/*
+ * @Description  : Base 组件静态注册表（替代主项目 import.meta.glob，库构建与 d.ts 更稳妥）
+ */
+
+import type { Component } from 'vue'
+import BaseAuth from './BaseAuth/index.vue'
+import BaseAction from './BaseAction/index.vue'
+import BaseBatchImport from './BaseBatchImport/index.vue'
+import BaseCompanyTree from './BaseCompanyTree/index.vue'
+import BaseEmpty from './BaseEmpty/index.vue'
+import BaseExport from './BaseExport/index.vue'
+import BaseForm from './BaseForm/index.vue'
+import BaseFuzzyMatchEmp from './BaseFuzzyMatchEmp/index.vue'
+import BaseFuzzyMatchOperateType from './BaseFuzzyMatchOperateType/index.vue'
+import BaseInputNumber from './BaseInputNumber/index.vue'
+import BaseOrgTree from './BaseOrgTree/index.vue'
+import BasePage from './BasePage/index.vue'
+import BaseQueryEmployeeMultiple from './BaseQueryEmployeeMultiple/index.vue'
+import BaseSearch from './BaseSearch/index.vue'
+import BaseSensitive from './BaseSensitive/index.vue'
+import BaseSelect from './BaseSelect/index.vue'
+import BaseShiftSelect from './BaseShiftSelect/index.vue'
+import BaseShiftTimeCell from './BaseShiftTimeCell/index.vue'
+import BaseSteps from './BaseSteps/index.vue'
+import BaseTable from './BaseTable/index.vue'
+import BaseTableSearch from './BaseTableSearch/index.vue'
+import BaseTimeRecordCell from './BaseTimeRecordCell/index.vue'
+import BaseTip from './BaseTip/index.vue'
+import BaseTreeOld from './BaseTreeOld/index.vue'
+
+/** 组件名 → 组件映射（install 时遍历全局注册） */
+export const components: Record<string, Component> = {
+	BaseAuth,
+	BaseAction,
+	BaseBatchImport,
+	BaseCompanyTree,
+	BaseEmpty,
+	BaseExport,
+	BaseForm,
+	BaseFuzzyMatchEmp,
+	BaseFuzzyMatchOperateType,
+	BaseInputNumber,
+	BaseOrgTree,
+	BasePage,
+	BaseQueryEmployeeMultiple,
+	BaseSearch,
+	BaseSensitive,
+	BaseSelect,
+	BaseShiftSelect,
+	BaseShiftTimeCell,
+	BaseSteps,
+	BaseTable,
+	BaseTableSearch,
+	BaseTimeRecordCell,
+	BaseTip,
+	BaseTreeOld
+}
+
+export {
+	BaseAuth,
+	BaseAction,
+	BaseBatchImport,
+	BaseCompanyTree,
+	BaseEmpty,
+	BaseExport,
+	BaseForm,
+	BaseFuzzyMatchEmp,
+	BaseFuzzyMatchOperateType,
+	BaseInputNumber,
+	BaseOrgTree,
+	BasePage,
+	BaseQueryEmployeeMultiple,
+	BaseSearch,
+	BaseSensitive,
+	BaseSelect,
+	BaseShiftSelect,
+	BaseShiftTimeCell,
+	BaseSteps,
+	BaseTable,
+	BaseTableSearch,
+	BaseTimeRecordCell,
+	BaseTip,
+	BaseTreeOld
+}

@@ -1,0 +1,49 @@
+/*
+ * @Description  : 组件库适配器类型定义（宿主项目按需注入，与组件功能一一对应）
+ */
+
+/** 权限匹配模式：1 单个权限；2 多个权限同时满足；3 多个权限满足一个 */
+export type PermissionMatchType = string | number
+
+/** 权限匹配字段：url 按 permissionUrl 匹配；code 按 permissionCode 匹配 */
+export type PermissionMatchField = 'url' | 'code'
+
+/** BaseAuth 权限判定适配器参数 */
+export interface HasPermissionOptions {
+	/** 权限标识列表 */
+	codes: string[]
+	/** 匹配模式：1 单个权限 2 同时满足 3 满足其一 */
+	type: PermissionMatchType
+	/** 匹配字段 */
+	matchType: PermissionMatchField
+}
+
+/** 组件库全局适配器集合 */
+export interface BaseAdapters {
+	/** 组织权限树（BaseOrgTree / BaseTreeOld 首选接口） */
+	getUserOrgTree?: (params?: { systemCode?: string }) => Promise<unknown>
+	/** 所属单位组织树（首选接口无效时的降级接口） */
+	belongOrgTree?: () => Promise<unknown>
+	/** 公司组织树（BaseCompanyTree） */
+	getCompanyTree?: (params?: Record<string, unknown>) => Promise<unknown>
+	/** 通用解密（BaseSensitive：按加密串取明文），返回值需含 data 字段 */
+	getDecryContent?: (params: { content: string }) => Promise<{ data?: unknown } | unknown>
+	/** 敏感字段明文查询（BaseSensitive：按业务参数取明文），返回 { status, message, data } */
+	getSensitiveFields?: (
+		params: Record<string, unknown>
+	) => Promise<{ status?: number; message?: string; data?: unknown }>
+	/** 员工模糊匹配（BaseFuzzyMatchEmp），入参含 keyword 与组件 params */
+	fuzzyMatch?: (params: Record<string, unknown>) => Promise<unknown>
+	/** 操作类型模糊匹配（BaseFuzzyMatchOperateType） */
+	fuzzyMatchOperateType?: (params: Record<string, unknown>) => Promise<unknown>
+	/** 员工查询（BaseQueryEmployeeMultiple） */
+	queryUser?: (params: Record<string, unknown>) => Promise<unknown>
+	/** 权限判定（BaseAuth）：返回 true 显示插槽内容 */
+	hasPermission?: (options: HasPermissionOptions) => boolean
+}
+
+/** 插件安装选项 */
+export interface BaseComponentsOptions {
+	/** 全局适配器配置 */
+	adapters?: Partial<BaseAdapters>
+}

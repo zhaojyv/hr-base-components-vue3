@@ -1,0 +1,272 @@
+/*
+ * @Author       : 赵景宇 zhaojingyu@yto.net.cn
+ * @Date         : 2023-12-01 14:16:31
+ * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
+ * @LastEditTime : 2026-12-04 09:20:00
+ * @FilePath     : /work-attendance-web/src/components/BaseTable/ColumnRender.ts
+ * @Description  : 自定义表格列渲染（Vue3 h 函数组件；由原 ColumnRender.vue 迁移）
+ *
+ */
+import { defineComponent, h, type Component, type PropType, type Slots, type VNode } from 'vue'
+import { ElTableColumn } from 'element-plus'
+import type { TableColumnConfig } from '../../types/business'
+
+/**
+ * 统一以宽松组件类型创建列节点：
+ * 列配置字段完全动态（宽度、对齐、排序、表头分组等均由页面配置决定），
+ * 无法逐个 prop 通过 ElTableColumn 的严格类型检查，这里保留组件对象本身即可。
+ */
+const Column = ElTableColumn as unknown as Component
+
+/** 单元格作用域（el-table-column default 插槽入参） */
+interface CellScope {
+	row: Record<string, unknown>
+	column: Record<string, unknown>
+	$index: number
+}
+
+/** 表头作用域（el-table-column header 插槽入参） */
+interface HeaderScope {
+	column: Record<string, unknown>
+	$index: number
+}
+
+/** 列 render 函数入参（保留 h / createElement 以兼容页面渲染函数写法） */
+interface CellRenderContext {
+	row: Record<string, unknown>
+	column: TableColumnConfig
+	$index: number
+	scope: CellScope
+	h: typeof h
+	createElement: typeof h
+}
+
+/** 列 headerRender 函数入参（保留 h / createElement 以兼容表头自定义渲染） */
+interface HeaderRenderContext extends HeaderScope {
+	h: typeof h
+	createElement: typeof h
+}
+
+type CellRenderer = (ctx: CellRenderContext) => unknown
+type HeaderRenderer = (ctx: HeaderRenderContext) => unknown
+/** formatter 保持 Element Plus 标准签名，参数原样透传 */
+type ColumnFormatter = (...args: unknown[]) => unknown
+
+/** renderColumn 的渲染上下文（由组件 props 归一而来） */
+interface RenderOptions {
+	parentSlots: Slots
+	emptyText: string
+	showOverflowTooltip: boolean
+	page: number
+	rows: number
+	childrenKey: string
+}
+
+/** 单元格空值判定：null / undefined / 空串统一展示 emptyText */
+function isCellEmpty(value: unknown): boolean {
+	return value === null || value === undefined || value === ''
+}
+
+/** 按 prop 路径取值，支持 a.b.c 形式的嵌套字段 */
+function getCellValue(row: Record<string, unknown>, prop?: string): unknown {
+	if (!prop || !row) return undefined
+	let current: unknown = row
+	for (const key of prop.split('.')) {
+		if (current === null || current === undefined) return undefined
+		current = (current as Record<string, unknown>)[key]
+	}
+	return current
+}
+
+/** 空值替换为组件级 emptyText，其余原样返回 */
+function formatCellDisplay(value: unknown, emptyText: string): unknown {
+	return isCellEmpty(value) ? emptyText : value
+}
+
+/**
+ * 将插槽 / 渲染函数返回值归一为数组：
+ * el-table-column 内部会对 default、header 插槽结果直接调用 .some，返回 undefined 会抛错
+ */
+function normalizeSlotResult(result: unknown): unknown[] {
+	if (Array.isArray(result)) return result
+	return result === undefined || result === null ? [] : [result]
+}
+
+/**
+ * 递归渲染单个列配置为 el-table-column 节点
+ * - hidden 列返回 null（不注册列）
+ * - selection / expand 直接透传列配置
+ * - index 列展示跨页连续序号，默认居中且不显示溢出提示
+ * - children 递归渲染子列，构成多级表头
+ * - 单元格内容优先级：父组件具名插槽 > render > formatter；无自定义内容时由 formatter 兜底空文本
+ * @param column 列配置
+ * @param options 渲染上下文（插槽、空文本、分页信息等）
+ * @param key 子列 vnode key（默认使用列 prop 或下标）
+ */
+function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: string | number): VNode | null {
+	const { parentSlots, emptyText, showOverflowTooltip, page, rows, childrenKey } = options
+
+	if (column.hidden) return null
+
+	// 特殊类型列（多选 / 展开），直接透传
+	if (column.type === 'selection' || column.type === 'expand') {
+		return h(Column, { ...column })
+	}
+
+	// 索引列：序号跨页连续，宽度缺省 70，默认居中
+	if (column.type === 'index') {
+		const indexWidth = column.width || column.minWidth || 70
+		return h(
+			Column,
+			{
+				...column,
+				width: indexWidth,
+				minWidth: indexWidth,
+				align: column.align || 'center',
+				showOverflowTooltip: false,
+				key
+			},
+			{
+				default: (scope: CellScope) => normalizeSlotResult(String(scope.$index + 1 + (page - 1) * rows))
+			}
+		)
+	}
+
+	// 清理内部字段，避免透传给 el-table-column
+	const colProps: Record<string, unknown> = { ...column }
+	const renderFn = column.render as CellRenderer | undefined
+	const headerRenderFn = column.headerRender as HeaderRenderer | undefined
+	const formatterFn = column.formatter as ColumnFormatter | undefined
+	delete colProps.slot
+	delete colProps.render
+	delete colProps.headerRender
+	delete colProps.formatter
+
+	// 多级表头：子列递归渲染为 el-table-column 节点（Element Plus 按组件名收集子列，不能包一层自定义组件）
+	const childColumns = column[childrenKey || 'children'] as TableColumnConfig[] | undefined
+	if (childColumns && childColumns.length) {
+		// children 数组仅用于递归，不作为属性透传
+		delete colProps[childrenKey || 'children']
+		return h(
+			Column,
+			{
+				...colProps,
+				showOverflowTooltip: true,
+				key
+			},
+			{
+				default: () =>
+					childColumns
+						.map((child, childIndex) => renderColumn(child, options, child.prop || childIndex))
+						.filter((node): node is VNode => node !== null)
+			}
+		)
+	}
+
+	const parentSlot = column.prop ? parentSlots[column.prop] : undefined
+	const hasCustomContent = !!(parentSlot || column.slot || renderFn || formatterFn)
+
+	const columnSlots: Record<string, unknown> = {}
+
+	if (hasCustomContent) {
+		columnSlots.default = (scope: CellScope): unknown[] => {
+			// 优先级 1: 父组件具名插槽（每次渲染时实时读取，保证插槽内容随父组件状态更新）
+			const slot = column.prop ? parentSlots[column.prop] : undefined
+			if (slot) {
+				return normalizeSlotResult(slot({ scope, row: scope.row, index: scope.$index }))
+			}
+			// 优先级 2: render 函数（支持页面内手写渲染函数）
+			if (renderFn) {
+				return normalizeSlotResult(
+					renderFn({
+						row: scope.row,
+						column,
+						$index: scope.$index,
+						scope,
+						h,
+						createElement: h
+					})
+				)
+			}
+			// 优先级 3: formatter（Element Plus 标准签名）
+			if (formatterFn) {
+				const cellValue = getCellValue(scope.row, column.prop)
+				const result = formatterFn(scope.row, scope.column, cellValue, scope.$index)
+				return normalizeSlotResult(formatCellDisplay(result, emptyText))
+			}
+			// 兜底：页面声明了 slot 但未提供对应具名插槽时，返回空数组交由表格默认渲染
+			return []
+		}
+	} else if (column.prop) {
+		// 无自定义内容：用 formatter 统一空格展示 emptyText
+		colProps.formatter = (row: Record<string, unknown>, _col: unknown, cellValue: unknown) =>
+			formatCellDisplay(cellValue, emptyText)
+	}
+
+	if (headerRenderFn) {
+		columnSlots.header = (scope: HeaderScope): unknown[] =>
+			normalizeSlotResult(headerRenderFn({ ...scope, h, createElement: h }))
+	}
+
+	return h(
+		Column,
+		{
+			...colProps,
+			key,
+			align: column.align || 'center',
+			minWidth: column.minWidth || column.width || 100,
+			showOverflowTooltip: hasCustomContent ? false : showOverflowTooltip
+		},
+		Object.keys(columnSlots).length ? columnSlots : undefined
+	)
+}
+
+/**
+ * 列渲染组件
+ * 说明：纯 render 逻辑无法用 <script setup> 直接返回渲染函数，
+ * 故迁移为 .ts 文件，用 defineComponent + setup 返回 render，并以 slots 对象替代 Vue2 scopedSlots。
+ */
+export default defineComponent({
+	name: 'ColumnRender',
+	props: {
+		column: {
+			type: Object as PropType<TableColumnConfig>,
+			required: true
+		},
+		parentSlots: {
+			type: Object as PropType<Slots>,
+			default: () => ({})
+		},
+		emptyText: {
+			type: String,
+			default: '-'
+		},
+		showOverflowTooltip: {
+			type: Boolean,
+			default: true
+		},
+		page: {
+			type: Number,
+			default: 1
+		},
+		rows: {
+			type: Number,
+			default: 20
+		},
+		childrenKey: {
+			type: String,
+			default: 'children'
+		}
+	},
+	setup(props) {
+		return () =>
+			renderColumn(props.column, {
+				parentSlots: props.parentSlots,
+				emptyText: props.emptyText,
+				showOverflowTooltip: props.showOverflowTooltip,
+				page: props.page,
+				rows: props.rows,
+				childrenKey: props.childrenKey
+			})
+	}
+})
