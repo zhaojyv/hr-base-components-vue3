@@ -224,6 +224,20 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 
 > 注：BaseSearch 需配合 `v-model` 使用（选中值由 `modelValue` 单向驱动）。
 
+## 组件文档站（VitePress）
+
+`docs/` 目录同时是 VitePress 文档源：每个组件对应独立路由（如 `/components/BaseTable`），侧边栏按分类导航，支持本地搜索与上一篇 / 下一篇跳转。组件总览路由为 `/components/`。
+
+在线地址（GitHub Pages，推送 `main` 或手动触发 `Deploy Docs` 工作流后自动构建部署）：https://zhaojyv.github.io/hr-base-components-vue3/
+
+```bash
+pnpm docs:dev      # 启动文档站开发服务（http://localhost:5173/hr-base-components-vue3/）
+pnpm docs:build    # 构建静态站点到 docs/.vitepress/dist
+pnpm docs:preview  # 本地预览构建产物
+```
+
+部署说明：`.github/workflows/deploy-docs.yml` 在 `docs/**`、工作流、`package.json`、`pnpm-lock.yaml` 变更推送到 `main` 时触发；首次使用需在仓库 Settings → Pages 将 Source 设为 GitHub Actions（工作流内的 `actions/configure-pages` 会尝试自动启用），私有仓库需套餐支持 Pages。
+
 ## playground 本地开发
 
 ```bash

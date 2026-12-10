@@ -5,5 +5,10 @@ dist/
 .vite/
 *.log
 
+# VitePress 文档站
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/.vitepress/.temp/
+
 # 全局 gitignore 忽略了 package.json，仓库内显式解除
 !package.json

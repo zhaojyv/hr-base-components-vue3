@@ -1,0 +1,92 @@
+/*
+ * @Description  : VitePress 文档站配置（每个组件文档对应独立路由 /components/<组件名>）
+ */
+import { defineConfig } from 'vitepress'
+
+/** 分类侧边栏：与组件清单分组保持一致 */
+const componentSidebar = [
+	{
+		text: '开始',
+		items: [{ text: '组件总览', link: '/components/' }]
+	},
+	{
+		text: '布局与容器',
+		items: [
+			{ text: 'BasePage 页面容器', link: '/components/BasePage' },
+			{ text: 'BaseAction 操作栏容器', link: '/components/BaseAction' },
+			{ text: 'BaseTip 通用提示条', link: '/components/BaseTip' },
+			{ text: 'BaseEmpty 空状态', link: '/components/BaseEmpty' }
+		]
+	},
+	{
+		text: '表单与搜索',
+		items: [
+			{ text: 'BaseForm 动态表单', link: '/components/BaseForm' },
+			{ text: 'BaseTableSearch 表格搜索', link: '/components/BaseTableSearch' },
+			{ text: 'BaseSearch 远程搜索下拉', link: '/components/BaseSearch' },
+			{ text: 'BaseSelect 下拉选择', link: '/components/BaseSelect' },
+			{ text: 'BaseInputNumber 数字输入', link: '/components/BaseInputNumber' }
+		]
+	},
+	{
+		text: '表格与数据',
+		items: [
+			{ text: 'BaseTable 自定义表格', link: '/components/BaseTable' },
+			{ text: 'BaseExport 自定义导出', link: '/components/BaseExport' },
+			{ text: 'BaseBatchImport 批量导入', link: '/components/BaseBatchImport' }
+		]
+	},
+	{
+		text: '组织与权限',
+		items: [
+			{ text: 'BaseAuth 权限按钮', link: '/components/BaseAuth' },
+			{ text: 'BaseOrgTree 组织架构树', link: '/components/BaseOrgTree' },
+			{ text: 'BaseTreeOld 组织架构树（旧版）', link: '/components/BaseTreeOld' },
+			{ text: 'BaseCompanyTree 公司组织树选择', link: '/components/BaseCompanyTree' }
+		]
+	},
+	{
+		text: '员工查询',
+		items: [
+			{ text: 'BaseFuzzyMatchEmp 员工模糊查询', link: '/components/BaseFuzzyMatchEmp' },
+			{ text: 'BaseFuzzyMatchOperateType 员工模糊查询（按类型）', link: '/components/BaseFuzzyMatchOperateType' },
+			{ text: 'BaseQueryEmployeeMultiple 员工多选', link: '/components/BaseQueryEmployeeMultiple' }
+		]
+	},
+	{
+		text: '业务展示',
+		items: [
+			{ text: 'BaseSensitive 敏感信息查看', link: '/components/BaseSensitive' },
+			{ text: 'BaseSteps 步骤条', link: '/components/BaseSteps' },
+			{ text: 'BaseShiftSelect 班次选择', link: '/components/BaseShiftSelect' },
+			{ text: 'BaseShiftTimeCell 排班班次单元格', link: '/components/BaseShiftTimeCell' },
+			{ text: 'BaseTimeRecordCell 打卡时间单元格', link: '/components/BaseTimeRecordCell' }
+		]
+	}
+]
+
+export default defineConfig({
+	// GitHub Pages 项目页地址：https://zhaojyv.github.io/hr-base-components-vue3/
+	base: '/hr-base-components-vue3/',
+	lang: 'zh-CN',
+	title: 'hr-base-components-vue3',
+	description: 'Vue 3 + Element Plus 通用基础组件库（24 个 Base* 组件）',
+	lastUpdated: true,
+	themeConfig: {
+		nav: [
+			{ text: '组件总览', link: '/components/' },
+			{ text: 'GitHub', link: 'https://github.com/zhaojyv/hr-base-components-vue3' }
+		],
+		sidebar: {
+			'/components/': componentSidebar
+		},
+		outline: { level: [2, 3], label: '本页目录' },
+		docFooter: { prev: '上一篇', next: '下一篇' },
+		lastUpdated: { text: '最后更新' },
+		returnToTopLabel: '回到顶部',
+		sidebarMenuLabel: '目录',
+		darkModeSwitchLabel: '主题',
+		search: { provider: 'local' },
+		socialLinks: [{ icon: 'github', link: 'https://github.com/zhaojyv/hr-base-components-vue3' }]
+	}
+})
