@@ -23,8 +23,9 @@ jobs:
     build:
         runs-on: ubuntu-latest
         steps:
+            # 仓库为 SHA-256 对象格式，需使用支持 git init --object-format=sha256 的 checkout v7+
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                   fetch-depth: 0
             - name: Setup pnpm
