@@ -106,7 +106,7 @@ export default defineConfig({
 })
 ```
 
-- 默认随组件自动引入 `dist/components/<组件名>/index.css`（每个组件都有对应 CSS 文件，无样式组件为空文件），无需再全量引入 `style.css`
+- 组件 JS 已自引用组件级 CSS（`dist/components/<组件名>/index.css`），无论 resolver 自动导入还是显式 import 都会按需带上样式，无需再手动引入 `style.css`
 - 若已手动全量引入 `hr-base-components-vue3/dist/style.css`，可 `BaseComponentsVue3Resolver({ importStyle: false })` 避免样式重复
 - Element Plus 的 `el-*` 组件仍需宿主自行注册（`app.use(ElementPlus)` 或 `ElementPlusResolver`）；库内组件相互依赖已显式导入，无隐式全局依赖
 - 发布产物为纯 ESM（不再提供 UMD），`main` / `module` / `exports` 均指向 `dist/index.js`
@@ -193,32 +193,34 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 
 ## 组件清单
 
+每个组件的完整用法示例、Props / Events / Slots、暴露方法与已知注意事项见 `docs/components/` 下的独立文档：
+
 | 组件 | 说明 |
 | --- | --- |
-| BaseAction | 操作栏容器组件，白底操作按钮容器 |
-| BaseAuth | 权限按钮，传入 `permission`、`type`、`matchType` 与权限树 `treeData`，组件内匹配并控制显隐 |
-| BaseBatchImport | 批量导入弹框，支持 `limitSize` 大小校验、按 `accept` 声明校验文件类型、模板下载与导入结果统计 |
-| BaseCompanyTree | 公司组织树选择，公司节点不可选、仅可选部门 |
-| BaseEmpty | 空状态组件，基于 `el-empty` 统一空态样式与描述 |
-| BaseExport | 自定义导出组件，请求导出接口并直接下载文件 |
-| BaseForm | schema 驱动的动态表单，内置组件白名单与栅格布局 |
-| BaseFuzzyMatchEmp | 按工号、姓名模糊查询在职员工 |
-| BaseFuzzyMatchOperateType | 按员工类型（操作工 / 职能）工号、姓名模糊查询在职员工 |
-| BaseInputNumber | 数字输入组件，输入时按精度与 min/max 钳制 |
-| BaseOrgTree | 组织架构树，内置输入框触发器与弹窗，首选权限树、无效时回退所属单位树 |
-| BasePage | 页面容器组件，统一页面内边距与纵向弹性布局 |
-| BaseQueryEmployeeMultiple | 员工多选组件，远程搜索并回传 `staffCode` / `staffName` |
-| BaseSearch | 远程搜索下拉组件，按 `api` 取选项并内置防抖 |
-| BaseSelect | 下拉组件，支持单选 / 多选与自定义 label/value 字段 |
-| BaseSensitive | 敏感信息查看/隐藏切换，支持通用解密、业务取数接口与自定义 `detailFn` |
-| BaseShiftSelect | 通用班次选择组件，展示班次名称与打卡时间，已占用班次置灰禁选 |
-| BaseShiftTimeCell | 排班班次单元格，展示班次时间段并标记跨天 |
-| BaseSteps | 步骤条组件，`index` 变化时同步高亮步骤 |
-| BaseTable | 自定义表格，`columns` 驱动列渲染，支持 `api` 分页、多选、空态 |
-| BaseTableSearch | 表格搜索组件，schema 驱动搜索项，内置查询 / 重置 / 展开收起 |
-| BaseTimeRecordCell | 打卡时间单元格，展示打卡时间段及缺卡、迟到、早退标记 |
-| BaseTip | 通用提示条，白底加粗文案容器，内容由默认插槽传入 |
-| BaseTreeOld | 组织架构树旧版，API 加载、纯弹窗无输入框触发器 |
+| [BaseAction](docs/components/BaseAction.md) | 操作栏容器组件，白底操作按钮容器 |
+| [BaseAuth](docs/components/BaseAuth.md) | 权限按钮，传入 `permission`、`type`、`matchType` 与权限树 `treeData`，组件内匹配并控制显隐 |
+| [BaseBatchImport](docs/components/BaseBatchImport.md) | 批量导入弹框，支持 `limitSize` 大小校验、按 `accept` 声明校验文件类型、模板下载与导入结果统计 |
+| [BaseCompanyTree](docs/components/BaseCompanyTree.md) | 公司组织树选择，公司节点不可选、仅可选部门 |
+| [BaseEmpty](docs/components/BaseEmpty.md) | 空状态组件，基于 `el-empty` 统一空态样式与描述 |
+| [BaseExport](docs/components/BaseExport.md) | 自定义导出组件，请求导出接口并直接下载文件 |
+| [BaseForm](docs/components/BaseForm.md) | schema 驱动的动态表单，内置组件白名单与栅格布局 |
+| [BaseFuzzyMatchEmp](docs/components/BaseFuzzyMatchEmp.md) | 按工号、姓名模糊查询在职员工 |
+| [BaseFuzzyMatchOperateType](docs/components/BaseFuzzyMatchOperateType.md) | 按员工类型（操作工 / 职能）工号、姓名模糊查询在职员工 |
+| [BaseInputNumber](docs/components/BaseInputNumber.md) | 数字输入组件，输入时按精度与 min/max 钳制 |
+| [BaseOrgTree](docs/components/BaseOrgTree.md) | 组织架构树，内置输入框触发器与弹窗，首选权限树、无效时回退所属单位树 |
+| [BasePage](docs/components/BasePage.md) | 页面容器组件，统一页面内边距与纵向弹性布局 |
+| [BaseQueryEmployeeMultiple](docs/components/BaseQueryEmployeeMultiple.md) | 员工多选组件，远程搜索并回传 `staffCode` / `staffName` |
+| [BaseSearch](docs/components/BaseSearch.md) | 远程搜索下拉组件，按 `api` 取选项并内置防抖 |
+| [BaseSelect](docs/components/BaseSelect.md) | 下拉组件，支持单选 / 多选与自定义 label/value 字段 |
+| [BaseSensitive](docs/components/BaseSensitive.md) | 敏感信息查看/隐藏切换，支持通用解密、业务取数接口与自定义 `detailFn` |
+| [BaseShiftSelect](docs/components/BaseShiftSelect.md) | 通用班次选择组件，展示班次名称与打卡时间，已占用班次置灰禁选 |
+| [BaseShiftTimeCell](docs/components/BaseShiftTimeCell.md) | 排班班次单元格，展示班次时间段并标记跨天 |
+| [BaseSteps](docs/components/BaseSteps.md) | 步骤条组件，`index` 变化时同步高亮步骤 |
+| [BaseTable](docs/components/BaseTable.md) | 自定义表格，`columns` 驱动列渲染，支持 `api` 分页、多选、空态 |
+| [BaseTableSearch](docs/components/BaseTableSearch.md) | 表格搜索组件，schema 驱动搜索项，内置查询 / 重置 / 展开收起 |
+| [BaseTimeRecordCell](docs/components/BaseTimeRecordCell.md) | 打卡时间单元格，展示打卡时间段及缺卡、迟到、早退标记 |
+| [BaseTip](docs/components/BaseTip.md) | 通用提示条，白底加粗文案容器，内容由默认插槽传入 |
+| [BaseTreeOld](docs/components/BaseTreeOld.md) | 组织架构树旧版，API 加载、纯弹窗无输入框触发器 |
 
 > 注：BaseSearch 需配合 `v-model` 使用（选中值由 `modelValue` 单向驱动）。
 
