@@ -1,6 +1,6 @@
 <template>
 	<div style="padding: 24px">
-		<h2>base-components-vue3 playground</h2>
+		<h2>hr-base-components-vue3 playground</h2>
 
 		<h3>1. BaseTip（纯通用）</h3>
 		<BaseTip>BaseTip 提示条渲染正常</BaseTip>

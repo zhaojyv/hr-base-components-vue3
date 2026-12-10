@@ -65,6 +65,7 @@
 import { ref, watch, useSlots, type PropType } from 'vue'
 import type { TableInstance } from 'element-plus'
 import ColumnRender from './ColumnRender'
+import BaseEmpty from '../BaseEmpty/index.vue'
 import type { TableColumnConfig } from '../../types/business'
 
 defineOptions({ name: 'BaseTable', inheritAttrs: false })

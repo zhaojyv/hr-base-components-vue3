@@ -26,7 +26,7 @@ export function getAdapter<K extends keyof BaseAdapters>(
 	const adapter = adapters[key]
 	if (!adapter) {
 		console.warn(
-			`[base-components-vue3] ${componentName}: 未配置适配器「${String(key)}」，相关功能不可用。` +
+			`[hr-base-components-vue3] ${componentName}: 未配置适配器「${String(key)}」，相关功能不可用。` +
 				'请通过 app.use(BaseComponentsVue3, { adapters }) 或组件 adapter prop 注入。'
 		)
 	}

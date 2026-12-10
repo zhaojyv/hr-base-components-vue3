@@ -1,4 +1,4 @@
-# base-components-vue3
+# hr-base-components-vue3
 
 Vue 3 + Element Plus 的通用基础组件库，提供 24 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
 
@@ -7,12 +7,19 @@ Vue 3 + Element Plus 的通用基础组件库，提供 24 个 `Base*` 组件，�
 ## 特性
 
 - **Vue 3 + Element Plus**：全部组件为 `script setup` + TypeScript 实现，模板、样式与 Element Plus 2.x 对齐。
-- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 24 个组件，也可 `import { BaseTable } from 'base-components-vue3'` 具名使用。
+- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 24 个组件，也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
+- **按需产物 + 自动导入**：`preserveModules` 构建，每组件独立模块与独立 CSS，具名导入支持 tree-shaking；内置 `unplugin-vue-components` 解析器，模板中直接写 `<BaseXxx>` 即可按需引入。
 - **适配器注入解耦**：8 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询，库内不写死接口地址与数据结构之外的宿主依赖。
 - **未注入时安全降级**：缺失适配器只打印 `console.warn` 并展示空数据或隐藏内容，不抛错、不阻塞页面渲染。
 - **内置常见业务态**：表格分页与空态、请求加载态、远程查询防抖与请求序号防乱序、组件卸载时清理防抖定时器等。
 
 ## 安装
+
+从 npm 安装：
+
+```bash
+npm install hr-base-components-vue3
+```
 
 从 GitHub 安装：
 
@@ -51,8 +58,8 @@ peer 依赖已按当前版本收窄（vue `^3.5`、element-plus `^2.14`、icons 
 import { createApp } from 'vue'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
-import BaseComponentsVue3 from 'base-components-vue3'
-import 'base-components-vue3/dist/style.css'
+import BaseComponentsVue3 from 'hr-base-components-vue3'
+import 'hr-base-components-vue3/dist/style.css'
 import * as api from './api/base'
 import App from './App.vue'
 
@@ -67,15 +74,42 @@ createApp(App)
 	.mount('#app')
 ```
 
-注册完成后即可在任意模板中直接使用 `<BaseTable />`、`<BaseForm />`、`<BaseOrgTree />` 等组件。组件库样式只有一个文件 `dist/style.css`，必须引入，否则布局与空态样式会缺失。
+注册完成后即可在任意模板中直接使用 `<BaseTable />`、`<BaseForm />`、`<BaseOrgTree />` 等组件。插件全量注册模式需引入整包样式 `hr-base-components-vue3/dist/style.css`（否则布局与空态样式会缺失）；按需/自动导入模式无需引入整包样式，见下节。
 
-## 按需引入
+## 按需引入与自动导入
+
+构建产物为 ESM 按需结构（`preserveModules`，每组件独立模块 + 独立 CSS），具名导入可被 tree-shaking，只打包实际使用的组件：
 
 ```ts
-import { BaseTable, BaseForm } from 'base-components-vue3'
+import { BaseTable, BaseForm } from 'hr-base-components-vue3'
 ```
 
-说明：当前为**静态注册表**设计（`src/components/index.ts` 一次性引入全部组件，`install` 遍历注册），因此具名导入同样会把 24 个组件整体打包进产物，无法通过 tree-shaking 减小体积。当前构建产物体积（未压缩字节，括号内为 gzip 后大小）：ES 约 102.6 KB（约 39.8 KB），UMD 约 91.7 KB（约 36.3 KB），样式约 7.1 KB（约 1.7 KB）。后续如需真按需，可开放 `base-components-vue3/components/BaseTable` 这类子路径导出。
+### 自动导入（unplugin-vue-components）
+
+组件库内置解析器，模板中写 `<BaseXxx>` 即免注册、按需引入，并自动携带组件级样式：
+
+```bash
+pnpm add -D unplugin-vue-components
+```
+
+```ts
+// vite.config.ts
+import Components from 'unplugin-vue-components/vite'
+import { BaseComponentsVue3Resolver } from 'hr-base-components-vue3/resolver'
+
+export default defineConfig({
+	plugins: [
+		Components({
+			resolvers: [BaseComponentsVue3Resolver()]
+		})
+	]
+})
+```
+
+- 默认随组件自动引入 `dist/components/<组件名>/index.css`（每个组件都有对应 CSS 文件，无样式组件为空文件），无需再全量引入 `style.css`
+- 若已手动全量引入 `hr-base-components-vue3/dist/style.css`，可 `BaseComponentsVue3Resolver({ importStyle: false })` 避免样式重复
+- Element Plus 的 `el-*` 组件仍需宿主自行注册（`app.use(ElementPlus)` 或 `ElementPlusResolver`）；库内组件相互依赖已显式导入，无隐式全局依赖
+- 发布产物为纯 ESM（不再提供 UMD），`main` / `module` / `exports` 均指向 `dist/index.js`
 
 ## 适配器配置
 
@@ -107,7 +141,7 @@ import { BaseTable, BaseForm } from 'base-components-vue3'
 ### 全局注入示例
 
 ```ts
-import BaseComponentsVue3 from 'base-components-vue3'
+import BaseComponentsVue3 from 'hr-base-components-vue3'
 import * as api from '@/api/base'
 
 app.use(BaseComponentsVue3, {
@@ -210,16 +244,19 @@ pnpm dev
 
 ## 技术说明
 
-构建产物位于 `dist/`：
+构建产物位于 `dist/`（`preserveModules` 按需结构，目录与 `src` 对齐）：
 
 | 文件 | 说明 |
 | --- | --- |
-| `base-components-vue3.js` | ES Module 产物，对应 `package.json` 的 `module` / `exports.import` |
-| `base-components-vue3.umd.cjs` | UMD 产物，对应 `main` / `exports.require`，全局变量名 `BaseComponentsVue3` |
-| `style.css` | 全量样式，对应 `style` 字段与 `exports["./dist/style.css"]` |
-| `index.d.ts` | 类型入口；`config.d.ts`（适配器 API）、`components/`、`types/`、`utils/` 为对应的类型声明目录 |
+| `index.js` | ES Module 入口，对应 `package.json` 的 `main` / `module` / `exports["."]` |
+| `resolver.js` | `unplugin-vue-components` 解析器，对应 `exports["./resolver"]` |
+| `components/<组件名>/index.js` | 每组件独立模块（`index3.js` 为 SFC 包装层），消费端 tree-shaking 的最小粒度 |
+| `components/<组件名>/index.css` | 组件级样式（无样式组件为空文件），供自动导入按需引入 |
+| `style.css` | 全量样式（所有组件 CSS 汇总），对应 `style` 字段与 `exports["./dist/style.css"]` |
+| `index.d.ts` | 类型入口；`config.d.ts`、`resolver.d.ts`、`components/`、`types/`、`utils/` 为对应的类型声明目录 |
 
-- `vue`、`element-plus`、`@element-plus/icons-vue`、`dayjs` 均为 external，不打入产物，由宿主提供。UMD 形式使用时需先加载这四个全局依赖（全局名分别为 `Vue`、`ElementPlus`、`ElementPlusIconsVue`、`dayjs`），再按 `Vue.createApp(App).use(ElementPlus).use(BaseComponentsVue3)` 注册。
+- `vue`、`element-plus`、`@element-plus/icons-vue`、`dayjs` 均为 external，不打入产物，由宿主提供。
+- 发布产物为纯 ESM（不再提供 UMD），Node `require()` 依赖 Node 20.19+/22.12+ 的 require(esm) 支持。
 - 组件内的图片资源在构建时内联为 base64（`assetsInlineLimit`），产物中没有散落的静态资源文件。
 - `typescript` 以 `npm:@typescript/typescript6` 别名安装：`vue-tsc` 与 `vite-plugin-dts` 依赖 TypeScript 的 JS Compiler API，而 TypeScript 7（原生版）暂不提供该 API（官方计划 7.1 起提供），别名写法即 TypeScript 官方给出的 6/7 并行迁移方式。
 

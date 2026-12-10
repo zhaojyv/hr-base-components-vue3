@@ -1,5 +1,5 @@
 {
-	"name": "base-components-vue3",
+	"name": "hr-base-components-vue3",
 	"version": "0.1.1",
 	"description": "Vue 3 通用基础组件库（Base* 组件，基于 Element Plus）",
 	"author": "赵景宇 <zhaojingyu@yto.net.cn>",
@@ -18,16 +18,21 @@
 		"**/*.css"
 	],
 	"type": "module",
-	"main": "./dist/base-components-vue3.umd.cjs",
-	"module": "./dist/base-components-vue3.js",
+	"main": "./dist/index.js",
+	"module": "./dist/index.js",
 	"types": "./dist/index.d.ts",
 	"style": "./dist/style.css",
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"import": "./dist/base-components-vue3.js",
-			"require": "./dist/base-components-vue3.umd.cjs"
+			"import": "./dist/index.js",
+			"require": "./dist/index.js"
 		},
+		"./resolver": {
+			"types": "./dist/resolver.d.ts",
+			"import": "./dist/resolver.js"
+		},
+		"./style.css": "./dist/style.css",
 		"./dist/style.css": "./dist/style.css"
 	},
 	"files": [

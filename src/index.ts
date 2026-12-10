@@ -1,5 +1,5 @@
 /*
- * @Description  : base-components-vue3 组件库入口：Vue 插件 install + 具名导出 + 适配器配置
+ * @Description  : hr-base-components-vue3 组件库入口：Vue 插件 install + 具名导出 + 适配器配置
  */
 
 import type { App } from 'vue'
@@ -12,6 +12,10 @@ export { setBaseAdapters } from './config'
 export * from './components'
 export * from './utils/permission'
 
+// 组件配套类型（宿主按需导入：表单 schema、班次选项等）
+export type { BaseFormSchema, BaseFormData, EditSchemaItem } from './components/BaseForm/components'
+export type { DisabledShift, ShiftId, ShiftOption, ShiftValue } from './components/BaseShiftSelect/utils'
+
 /**
  * Vue 插件安装：注入适配器并全局注册全部 Base 组件
  * @param app Vue 应用实例
@@ -19,7 +23,7 @@ export * from './utils/permission'
  */
 const install = (app: App, options?: BaseComponentsOptions): void => {
 	if (!app || typeof app.component !== 'function') {
-		console.error('[base-components-vue3] 无效的 App 实例')
+		console.error('[hr-base-components-vue3] 无效的 App 实例')
 		return
 	}
 	if (options?.adapters) {

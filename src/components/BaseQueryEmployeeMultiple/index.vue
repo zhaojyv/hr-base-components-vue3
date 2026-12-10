@@ -59,7 +59,7 @@ const props = defineProps({
 	},
 	/** v-model 绑定值 */
 	modelValue: {
-		type: [String, Array] as PropType<string | EmployeeOption[]>,
+		type: [String, Array] as PropType<string | EmployeeOption[] | Array<{ staffCode: string; staffName: string }>>,
 		default: undefined
 	},
 	disabled: {
