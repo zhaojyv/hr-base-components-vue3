@@ -32,6 +32,7 @@ const exportParams = { month: '2026-12' }
 | text | `string` | `'导出'` | 按钮文字 |
 | mimeType | `string` | `''` | 下载文件的 MIME 类型；留空保持默认行为 |
 | params | `Record<string, unknown>` | `{}` | 传给接口的参数 |
+| beforeExport | `(params) => boolean` | `null` | 导出前置校验；返回 `false` 时中断导出（不进入 loading，提示由调用方负责） |
 | callback | `Function` | `() => () => ({})` | 下载成功后的回调 |
 | dataPath | `string` | `''` | 接口响应中文件流的键名；留空表示响应本身即文件流 |
 
@@ -47,7 +48,7 @@ const exportParams = { month: '2026-12' }
 
 1. `Blob` 直接作为文件流（`dataPath` 为空时）；
 2. 对象结构 `{ [dataPath]: Blob }`（传入 `dataPath` 时取对应键）；
-3. 后端错误 JSON：Blob 小于 1MB 时会尝试按文本解析，解析出 JSON 且 `success` 为假值时视为失败并展示其 `message`；
+3. 后端错误 JSON：Blob 小于 1MB 时会尝试按文本解析，解析出 JSON 后按 `success`（布尔）或 `status`（数字，`0` 为成功）判定业务成败；失败时依次读取 `message` / `msg` / `data.message` 展示；
 4. 0 字节 Blob 视为无数据，提示「下载失败」。
 
 大于等于 1MB 的 Blob 不做 JSON 探测，直接按文件下载。

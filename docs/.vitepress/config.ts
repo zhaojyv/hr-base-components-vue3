@@ -15,7 +15,12 @@ const componentSidebar = [
 			{ text: 'BasePage 页面容器', link: '/components/BasePage' },
 			{ text: 'BaseAction 操作栏容器', link: '/components/BaseAction' },
 			{ text: 'BaseTip 通用提示条', link: '/components/BaseTip' },
-			{ text: 'BaseEmpty 空状态', link: '/components/BaseEmpty' }
+			{ text: 'BaseEmpty 空状态', link: '/components/BaseEmpty' },
+			{ text: 'BaseBack 返回按钮', link: '/components/BaseBack' },
+			{ text: 'BaseIcon 图标', link: '/components/BaseIcon' },
+			{ text: 'BaseCard 卡片容器', link: '/components/BaseCard' },
+			{ text: 'BaseDialog 通用弹窗', link: '/components/BaseDialog' },
+			{ text: 'BaseText 滚动文字', link: '/components/BaseText' }
 		]
 	},
 	{
@@ -25,7 +30,8 @@ const componentSidebar = [
 			{ text: 'BaseTableSearch 表格搜索', link: '/components/BaseTableSearch' },
 			{ text: 'BaseSearch 远程搜索下拉', link: '/components/BaseSearch' },
 			{ text: 'BaseSelect 下拉选择', link: '/components/BaseSelect' },
-			{ text: 'BaseInputNumber 数字输入', link: '/components/BaseInputNumber' }
+			{ text: 'BaseInputNumber 数字输入', link: '/components/BaseInputNumber' },
+			{ text: 'BaseUnitSearch 单位选择', link: '/components/BaseUnitSearch' }
 		]
 	},
 	{
@@ -33,7 +39,8 @@ const componentSidebar = [
 		items: [
 			{ text: 'BaseTable 自定义表格', link: '/components/BaseTable' },
 			{ text: 'BaseExport 自定义导出', link: '/components/BaseExport' },
-			{ text: 'BaseBatchImport 批量导入', link: '/components/BaseBatchImport' }
+			{ text: 'BaseBatchImport 批量导入', link: '/components/BaseBatchImport' },
+			{ text: 'BaseImport 文件导入', link: '/components/BaseImport' }
 		]
 	},
 	{
@@ -59,7 +66,10 @@ const componentSidebar = [
 			{ text: 'BaseSteps 步骤条', link: '/components/BaseSteps' },
 			{ text: 'BaseShiftSelect 班次选择', link: '/components/BaseShiftSelect' },
 			{ text: 'BaseShiftTimeCell 排班班次单元格', link: '/components/BaseShiftTimeCell' },
-			{ text: 'BaseTimeRecordCell 打卡时间单元格', link: '/components/BaseTimeRecordCell' }
+			{ text: 'BaseTimeRecordCell 打卡时间单元格', link: '/components/BaseTimeRecordCell' },
+			{ text: 'BaseDetail 详情描述', link: '/components/BaseDetail' },
+			{ text: 'BaseStatPanel 统计面板', link: '/components/BaseStatPanel' },
+			{ text: 'BasePreview 文件预览', link: '/components/BasePreview' }
 		]
 	}
 ]
@@ -69,7 +79,7 @@ export default defineConfig({
 	base: '/hr-base-components-vue3/',
 	lang: 'zh-CN',
 	title: 'hr-base-components-vue3',
-	description: 'Vue 3 + Element Plus 通用基础组件库（23 个 Base* 组件）',
+	description: 'Vue 3 + Element Plus 通用基础组件库（33 个 Base* 组件）',
 	lastUpdated: true,
 	themeConfig: {
 		nav: [

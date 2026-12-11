@@ -58,7 +58,7 @@ const empCode = ref('')
 
 - 输入防抖 **500ms**，关键字为空串时不发请求；
 - 请求参数：`{ ...params, page: 1, rows: 10000, [searchKey]: keyword }`；
-- 响应读取 `res.contents` 作为选项数组；
+- 响应读取 `res.contents`；接口直接返回数组数据时兼容读取 `res.data`；
 - 快速输入时按请求序号丢弃过期响应；组件卸载时清理未执行的防抖定时器；
 - 请求失败：`ElMessage.error(message || '查询失败')` 并清空选项。
 

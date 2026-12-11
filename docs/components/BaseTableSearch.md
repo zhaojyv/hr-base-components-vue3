@@ -40,16 +40,21 @@ const schema = [
 
 ## Props
 
-| 属性名     | 类型                      | 默认值      | 说明                                             |
-| ---------- | ------------------------- | ----------- | ------------------------------------------------ |
-| schema     | `SearchSchemaItem[]`      | `[]`        | 搜索项配置，结构与 BaseForm schema 一致          |
-| modelValue | `Record<string, unknown>` | `undefined` | v-model：表单数据，随输入实时回写                |
-| labelWidth | `string`                  | `'100px'`   | 非 inline 模式下标签宽度                         |
-| isCol      | `boolean \| string`       | `true`      | 透传给 BaseForm（BaseForm 中声明但未参与渲染）   |
-| inline     | `boolean \| string`       | `true`      | 是否行内表单；行内模式下不渲染栅格、标签宽度传空 |
-| disabled   | `boolean`                 | `false`     | 禁用整个搜索表单                                 |
-| limit      | `number`                  | `3`         | `showLimit` 开启时收起状态下展示的项数           |
-| showLimit  | `boolean`                 | `false`     | 是否启用「展开 / 收起」折叠                      |
+| 属性名      | 类型                      | 默认值      | 说明                                                |
+| ----------- | ------------------------- | ----------- | --------------------------------------------------- |
+| schema      | `SearchSchemaItem[]`      | `[]`        | 搜索项配置，结构与 BaseForm schema 一致             |
+| modelValue  | `Record<string, unknown>` | `undefined` | v-model：表单数据，随输入实时回写                   |
+| labelWidth  | `string`                  | `'100px'`   | 非 inline 模式下标签宽度                            |
+| isCol       | `boolean \| string`       | `true`      | 透传给 BaseForm（BaseForm 中声明但未参与渲染）      |
+| inline      | `boolean \| string`       | `true`      | 是否行内表单；行内模式下不渲染栅格、标签宽度传空    |
+| disabled    | `boolean`                 | `false`     | 禁用整个搜索表单                                    |
+| limit       | `number`                  | `3`         | `showLimit` 开启时收起状态下展示的项数              |
+| showLimit   | `boolean`                 | `false`     | 是否启用「展开 / 收起」折叠                         |
+| confirm     | `boolean`                 | `true`      | 是否显示查询按钮                                    |
+| reset       | `boolean`                 | `true`      | 是否显示重置按钮                                    |
+| confirmText | `string`                  | `'查询'`    | 查询按钮文案                                        |
+| resetText   | `string`                  | `'重置'`    | 重置按钮文案                                        |
+| rules       | `FormRules`               | `{}`        | 校验规则；配置后点击查询先校验，未通过不触发 search |
 
 ## Events
 
@@ -70,6 +75,8 @@ const schema = [
 
 - 栅格：`{ xs: 24, sm: 12, md: 8, lg: 6 }`，行内模式（默认 `inline`）下按行内表单渲染；
 - 展开 / 收起：仅当 `showLimit && schema.length > limit` 时显示；收起时只渲染前 `limit` 项；schema 变化后重置为收起态；
+- 折叠脏值角标：收起状态下，折叠区内「有值且与 schema 默认值不同」的字段数量会以红色角标显示在「展开」右上角；
+- 查询校验：配置了 `rules` 时先调用 BaseForm 校验，未通过则中止，不会触发 `search`；
 - 重置：先重置 BaseForm（回到初始值），再抛出 `reset`；通过 ref 调用 `handleReset(obj)` 可额外合并参数。
 
 ## 暴露方法
@@ -86,4 +93,5 @@ const schema = [
 - v-model 在挂载时会把外部数据合并进表单；后续外部变化按键覆盖，不会删除已有键；
 - schema 项的 `hidden` 建议使用布尔值：BaseForm 直接读取真值判断，传函数会被视为 `true` 而永久隐藏；
 - `isCol` 为存量契约，当前不影响渲染；
-- 查询 / 重置按钮固定为主色按钮（重置为 plain），不支持替换。
+- 查询 / 重置按钮可通过 `confirm` / `reset` 隐藏、通过 `confirmText` / `resetText` 改写文案；
+- `class` / `style` 留在根容器，其余透传属性（如 `size`、`label-position`）交给内部 BaseForm 表单；

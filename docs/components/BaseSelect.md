@@ -28,19 +28,21 @@ const options = [
 
 ## Props
 
-| 属性名      | 类型                                   | 默认值     | 说明             |
-| ----------- | -------------------------------------- | ---------- | ---------------- |
-| modelValue  | `string \| boolean \| array \| number` | `''`       | v-model 绑定值   |
-| options     | `Record<string, unknown>[]`            | `[]`       | 选项数据源       |
-| labelName   | `string`                               | `'label'`  | 选项文本字段名   |
-| valueName   | `string`                               | `'value'`  | 选项值字段名     |
-| multiple    | `boolean`                              | `false`    | 是否多选         |
-| disabled    | `boolean`                              | `false`    | 是否禁用整个下拉 |
-| clearable   | `boolean`                              | `true`     | 是否可清空       |
-| filterable  | `boolean`                              | `false`    | 是否可搜索过滤   |
-| placeholder | `string`                               | `'请选择'` | 占位提示         |
+| 属性名        | 类型                                   | 默认值     | 说明                                 |
+| ------------- | -------------------------------------- | ---------- | ------------------------------------ |
+| modelValue    | `string \| boolean \| array \| number` | `''`       | v-model 绑定值                       |
+| options       | `Record<string, unknown>[]`            | `[]`       | 选项数据源                           |
+| labelName     | `string`                               | `'label'`  | 选项文本字段名                       |
+| valueName     | `string`                               | `'value'`  | 选项值字段名                         |
+| multiple      | `boolean`                              | `false`    | 是否多选                             |
+| collapseTags  | `boolean`                              | `false`    | 多选时是否将选中值按文字形式折叠展示 |
+| multipleLimit | `number`                               | `0`        | 多选时最多可选数量，`0` 不限制       |
+| disabled      | `boolean`                              | `false`    | 是否禁用整个下拉                     |
+| clearable     | `boolean`                              | `true`     | 是否可清空                           |
+| filterable    | `boolean`                              | `false`    | 是否可搜索过滤                       |
+| placeholder   | `string`                               | `'请选择'` | 占位提示                             |
 
-其余属性（如 `size`、`collapse-tags`）通过 `$attrs` 透传给 `el-select`。选项对象上的 `disabled: true` 会禁用该选项。
+其余属性（如 `size`）通过 `$attrs` 透传给 `el-select`。选项对象上的 `disabled: true` 会禁用该选项。
 
 ## Events
 

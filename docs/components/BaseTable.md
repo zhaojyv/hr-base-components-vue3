@@ -1,6 +1,6 @@
 # BaseTable 自定义表格
 
-`columns` 驱动的表格组件：列配置支持多级表头、索引列、自定义渲染、formatter 与具名插槽；传入 `api` 时内置分页与请求防乱序，不传时只展示 `data`（无分页）。
+`columns` 驱动的表格组件：列配置支持多级表头、索引列、自定义渲染、formatter、必填星号、行内预警与具名插槽；传入 `api` 时内置分页与请求防乱序，不传时只展示 `data`（无分页）；可选列显隐设置与工具栏插槽。
 
 ## 基础用法
 
@@ -40,6 +40,14 @@ const columns = [
 | params | `Record<string, unknown>` | `{}` | 查询固定参数，与分页参数合并后传给 `api` |
 | modelValue | `unknown[]` | `undefined` | 列表数据的 v-model（列表变化时回写） |
 | showSelection | `boolean` | `false` | 是否展示多选列（`type="selection"`，宽 55，fixed left） |
+| selectionMode | `'multiple' \| 'single'` | `'multiple'` | 选择模式：`single` 只保留最后一次勾选的行，并隐藏表头全选框 |
+| stripe | `boolean` | `true` | 斑马纹 |
+| rowHover | `boolean` | `true` | 行悬停高亮；关闭后覆盖 el-table 默认 hover 背景 |
+| highlightCurrent | `boolean` | `false` | 点击行高亮（`highlight-current-row`） |
+| debounceWait | `number` | `0` | 取数防抖毫秒数；`0` 关闭（调用即请求） |
+| showColumnsSetting | `boolean` | `false` | 是否展示「设置显示列」入口（需同时提供 `setting` 预设） |
+| setting | `{ simple?: string[]; default?: string[] }` | `{}` | 列显隐预设：`simple` 为最简预设（锁定不可取消），`default` 为默认显示 |
+| storageKey | `string` | `''` | 列设置 localStorage 键，完全由调用方决定；为空不持久化 |
 | emptyText | `string` | `'-'` | 单元格空值（`null` / `undefined` / `''`）占位文案 |
 | showOverflowTooltip | `boolean` | `true` | 列内容溢出省略；有自定义内容（插槽/render/formatter）的列强制关闭 |
 | autoHeight | `boolean` | `false` | 为 `false` 时表格带 `flex: 1`（配合 BasePage 撑满剩余高度）；`true` 时不加 |
@@ -53,16 +61,19 @@ const columns = [
 
 ## Events
 
-| 事件名            | 参数                | 说明                                                 |
-| ----------------- | ------------------- | ---------------------------------------------------- |
-| update:modelValue | `(list: unknown[])` | 列表数据变化回写（接口结果、data 变化均会触发）      |
-| totalChange       | `(total: number)`   | 每次接口成功后抛出总条数（可用于角标、导出按钮显隐） |
+| 事件名            | 参数                | 说明                                                               |
+| ----------------- | ------------------- | ------------------------------------------------------------------ |
+| update:modelValue | `(list: unknown[])` | 列表数据变化回写（接口结果、data 变化均会触发）                    |
+| totalChange       | `(total: number)`   | 每次接口成功后抛出总条数（可用于角标、导出按钮显隐）               |
+| select            | `(selection, row)`  | 勾选行变化（透传 el-table `select`，单选模式下为只含当前行的数组） |
+| select-all        | `(selection)`       | 表头全选变化（透传 el-table `select-all`）                         |
 
 ## Slots
 
-| 插槽名          | 作用域                  | 说明                                                         |
-| --------------- | ----------------------- | ------------------------------------------------------------ |
-| `[column.prop]` | `{ scope, row, index }` | 与列 `prop` 同名的具名插槽，自定义该列单元格内容；优先级最高 |
+| 插槽名          | 作用域                  | 说明                                                                   |
+| --------------- | ----------------------- | ---------------------------------------------------------------------- |
+| toolbar         | —                       | 表格上方工具栏（左侧自定义操作区；开启列设置时右侧显示「设置显示列」） |
+| `[column.prop]` | `{ scope, row, index }` | 与列 `prop` 同名的具名插槽，自定义该列单元格内容；优先级最高           |
 
 > 表头不支持插槽自定义，表头自定义请使用列配置的 `headerRender`。
 
@@ -81,10 +92,13 @@ const columns = [
 | render | `(ctx) => unknown` | 自定义渲染函数；`ctx = { row, column, $index, scope, h, createElement }` |
 | headerRender | `(ctx) => unknown` | 自定义表头；`ctx = { column, $index, h, createElement }` |
 | formatter | `(row, column, cellValue, index) => unknown` | Element Plus 标准 formatter；返回值空时替换为 `emptyText` |
+| required | `boolean` | 表头渲染红色必填星号（`headerRender` 优先） |
+| warningKey | `string` | 行内预警数组字段（支持 `a.b.c` 路径）；该行有预警时展示预警图标与提示，优先于插槽 / render |
+| warningMsgKey | `string` | 预警项为对象时的文案字段，默认 `msg`；元素为字符串时直接使用 |
 | children | `TableColumnConfig[]` | 子列，递归渲染为多级表头 |
 | 其他字段 | — | 原样透传给 `el-table-column`（如 `selectable`、`sortable`、`className`） |
 
-单元格内容优先级：**父组件具名插槽 > render > formatter > 默认渲染**（默认渲染时空值显示 `emptyText`，插槽 / render 的返回值不做空值替换）。
+单元格内容优先级：**行内预警 > 父组件具名插槽 > render > formatter > 默认渲染**（默认渲染时空值显示 `emptyText`，插槽 / render 的返回值不做空值替换）。
 
 ## 分页
 
@@ -97,13 +111,23 @@ const columns = [
 
 通过模板 `ref` 调用：
 
-| 方法     | 参数     | 说明                                                                     |
-| -------- | -------- | ------------------------------------------------------------------------ |
-| refresh  | —        | 重置页码与每页条数（回归 `pageSize` 初始值）后重新请求                   |
-| search   | —        | 回到第 1 页并按当前条数请求                                              |
-| reset    | `(obj?)` | 回到第 1 页、条数回归初始值、清空列表后请求；`obj` 合并优先级最高        |
-| getList  | `(obj?)` | 按当前页码请求；`obj` 合并优先级最高                                     |
-| getTable | —        | 返回内部 `el-table` 实例，可调 `clearSort` / `clearSelection` 等原生方法 |
+| 方法        | 参数     | 说明                                                                     |
+| ----------- | -------- | ------------------------------------------------------------------------ |
+| refresh     | —        | 重置页码与每页条数（回归 `pageSize` 初始值）后重新请求                   |
+| search      | —        | 回到第 1 页并按当前条数请求                                              |
+| reset       | `(obj?)` | 回到第 1 页、条数回归初始值、清空列表后请求；`obj` 合并优先级最高        |
+| getList     | `(obj?)` | 按当前页码请求；`obj` 合并优先级最高                                     |
+| getTable    | —        | 返回内部 `el-table` 实例，可调 `clearSort` / `clearSelection` 等原生方法 |
+| scrollToTop | —        | 表格滚动到顶部                                                           |
+
+## 列设置
+
+开启 `showColumnsSetting` 并传入 `setting` 后，工具栏右侧出现「设置显示列」入口：
+
+- 抽屉内按列树勾选显隐，提供「最简 / 默认 / 全部」预设快捷切换；
+- `simple` 预设中的列同时被锁定：始终显示且不可取消；
+- 显隐结果按 `storageKey` 写入 `localStorage`（组件不拼 userCode / 路由等业务键）；未传 `storageKey` 时只在本次会话生效；
+- 缓存按列 prop 序列校验：列增删改后自动回落到预设，避免新列被旧缓存隐藏。
 
 ## 注意事项
 
@@ -111,4 +135,5 @@ const columns = [
 - 请求失败只打印 `console.error`，不弹默认提示（页面可在接口层自行提示并 reject）；
 - 接口响应按 `dataPath` / `totalPath` 取嵌套值，取不到列表时置 `[]`、取不到数字总数时置 0；
 - 内置空态为 `BaseEmpty`（文案「暂无数据」）；
-- 行无唯一主键时传 `:row-key="''"`，按对象引用识别行。
+- 行无唯一主键时传 `:row-key="''"`，按对象引用识别行；
+- 启用列设置（`showColumnsSetting`）时建议同时传入稳定的 `storageKey`：未传时抽屉确认结果会被 `columns` / `setting` 变化触发的重算覆盖，且不持久化。

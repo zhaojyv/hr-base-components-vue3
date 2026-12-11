@@ -4,7 +4,7 @@ layout: home
 hero:
     name: hr-base-components-vue3
     text: Vue 3 + Element Plus 通用基础组件库
-    tagline: 23 个 Base* 组件，覆盖页面容器、搜索表单、表格、组织树、权限按钮等常见后台场景
+    tagline: 33 个 Base* 组件，覆盖页面容器、搜索表单、表格、组织树、权限按钮等常见后台场景
     actions:
         - theme: brand
           text: 组件总览
@@ -47,7 +47,7 @@ createApp(App)
 
 ## 适配器配置
 
-适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 8 个键，均为可选，未注入时安全降级：
+适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 9 个键，均为可选，未注入时安全降级：
 
 | 适配器键 | 对应组件 | 未注入时行为 |
 | --- | --- | --- |
@@ -59,5 +59,6 @@ createApp(App)
 | `fuzzyMatch` | BaseFuzzyMatchEmp | 警告 + 空选项 |
 | `fuzzyMatchOperateType` | BaseFuzzyMatchOperateType | 警告 + 空选项 |
 | `queryUser` | BaseQueryEmployeeMultiple | 警告 + 空选项 |
+| `searchUnit` | BaseUnitSearch | 警告 + 空选项 |
 
 完整的安装说明、按需导入、响应结构约定与适配器示例见 [GitHub README](https://github.com/zhaojyv/hr-base-components-vue3#readme)。

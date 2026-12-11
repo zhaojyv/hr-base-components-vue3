@@ -1,17 +1,18 @@
 # hr-base-components-vue3
 
-Vue 3 + Element Plus 的通用基础组件库，提供 23 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
+Vue 3 + Element Plus 的通用基础组件库，提供 33 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
 
 组件库不包含任何业务接口、Pinia store 或权限数据：组织树、解密、模糊查询等业务能力统一通过**适配器（adapters）**由宿主项目注入；按钮级权限由宿主把权限树传入 `BaseAuth` 完成匹配，因此可以被多个项目复用。
 
 ## 特性
 
 - **Vue 3 + Element Plus**：全部组件为 `script setup` + TypeScript 实现，模板、样式与 Element Plus 2.x 对齐。
-- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 23 个组件，也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
+- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 32 个组件（`BasePreview` 为预览工具，通过 `hr-base-components-vue3/preview` 的 `createPreview` 导入），也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
 - **按需产物 + 自动导入**：`preserveModules` 构建，每组件独立模块与独立 CSS，具名导入支持 tree-shaking；内置 `unplugin-vue-components` 解析器，模板中直接写 `<BaseXxx>` 即可按需引入。
-- **适配器注入解耦**：8 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询，库内不写死接口地址与数据结构之外的宿主依赖。
+- **适配器注入解耦**：9 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询 / 单位查询，库内不写死接口地址与数据结构之外的宿主依赖。
 - **未注入时安全降级**：缺失适配器只打印 `console.warn` 并展示空数据或隐藏内容，不抛错、不阻塞页面渲染。
 - **内置常见业务态**：表格分页与空态、请求加载态、远程查询防抖与请求序号防乱序、组件卸载时清理防抖定时器等。
+- **内置 SVG 图标 sprite（可选）**：`import 'hr-base-components-vue3/svg-icons'` 注册 `src/assets/svg` 下 66 个图标（`symbolId: icon-[name]`），配合 `BaseIcon` 使用；不需要时省略，由宿主提供 sprite。
 
 ## 安装
 
@@ -45,10 +46,19 @@ npm install file:<本仓库绝对路径>
 peer 依赖要求（由宿主项目安装）：
 
 ```bash
-npm install vue@^3.5 element-plus@^2.14 @element-plus/icons-vue@^2.3
+npm install vue@^3.5 element-plus@^2.14 @element-plus/icons-vue@^2.3 vue-router@^4
 ```
 
-peer 依赖已按当前版本收窄（vue `^3.5`、element-plus `^2.14`、icons `^2.3.2`），组件仅在 Vue 3.5 / Element Plus 2.14 组合下验证，更早的版本组合不保证可用。
+peer 依赖已按当前版本收窄（vue `^3.5`、element-plus `^2.14`、icons `^2.3.2`、vue-router `^4`），组件仅在 Vue 3.5 / Element Plus 2.14 组合下验证，更早的版本组合不保证可用。`vue-router` 为必需 peer：主入口的 `BaseBack` 会静态引用它。
+
+预览类库为可选 peer（仅使用 `hr-base-components-vue3/preview` 时需要）：
+
+- `@js-preview/pdf`、`@js-preview/docx`、`@js-preview/excel`、`pdf-vue3`、`xgplayer`：使用 `BasePreview` 对应文件类型预览时按需安装；未使用预览入口的宿主无需安装。
+
+```bash
+# 示例：启用 PDF 分页预览与视频预览
+npm install pdf-vue3@^2.0 xgplayer@^3.0
+```
 
 `dayjs` 是组件库自带依赖（`^1.11.23`），随包安装，宿主无需额外声明。
 
@@ -113,7 +123,7 @@ export default defineConfig({
 
 ## 适配器配置
 
-适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 8 个键，均为可选（`Partial<BaseAdapters>`），未注入时按下表安全降级，不抛错：
+适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 9 个键，均为可选（`Partial<BaseAdapters>`），未注入时按下表安全降级，不抛错：
 
 | 适配器键 | 签名 | 对应组件 | 未注入时行为 |
 | --- | --- | --- | --- |
@@ -125,6 +135,7 @@ export default defineConfig({
 | `fuzzyMatch` | `(params: Record<string, unknown>) => Promise<响应>` | BaseFuzzyMatchEmp | `console.warn` + 空选项 |
 | `fuzzyMatchOperateType` | `(params: Record<string, unknown>) => Promise<响应>` | BaseFuzzyMatchOperateType | `console.warn` + 空选项 |
 | `queryUser` | `(params: Record<string, unknown>) => Promise<响应>` | BaseQueryEmployeeMultiple | `console.warn` + 空选项 |
+| `searchUnit` | `(keyword: string) => Promise<{ status, message, data }>` | BaseUnitSearch | `console.warn` + 空选项 |
 
 ### 响应结构约定
 
@@ -153,7 +164,8 @@ app.use(BaseComponentsVue3, {
 		getSensitiveFields: (params) => api.getSensitiveFields(params),
 		fuzzyMatch: (params) => api.fuzzyMatchEmp(params),
 		fuzzyMatchOperateType: (params) => api.fuzzyMatchOperateTypeEmp(params),
-		queryUser: (params) => api.queryUser(params)
+		queryUser: (params) => api.queryUser(params),
+		searchUnit: (keyword) => api.searchUnit(keyword)
 	}
 })
 ```
@@ -199,27 +211,37 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 | --- | --- |
 | [BaseAction](docs/components/BaseAction.md) | 操作栏容器组件，白底操作按钮容器 |
 | [BaseAuth](docs/components/BaseAuth.md) | 权限按钮，传入 `permission`、`type`、`matchType` 与权限树 `treeData`，组件内匹配并控制显隐 |
+| [BaseBack](docs/components/BaseBack.md) | 返回按钮，调用 `router.go(delta)` |
 | [BaseBatchImport](docs/components/BaseBatchImport.md) | 批量导入弹框，支持 `limitSize` 大小校验、按 `accept` 声明校验文件类型、模板下载与导入结果统计 |
+| [BaseCard](docs/components/BaseCard.md) | 卡片容器，白底统一内边距，可选操作区 |
 | [BaseCompanyTree](docs/components/BaseCompanyTree.md) | 公司组织树选择，公司节点不可选、仅可选部门 |
+| [BaseDetail](docs/components/BaseDetail.md) | 详情描述列表，schema 驱动，空数据展示空态 |
+| [BaseDialog](docs/components/BaseDialog.md) | 通用弹窗，支持标题 / 底部插槽与内容滚动 |
 | [BaseEmpty](docs/components/BaseEmpty.md) | 空状态组件，基于 `el-empty` 统一空态样式与描述 |
 | [BaseExport](docs/components/BaseExport.md) | 自定义导出组件，请求导出接口并直接下载文件 |
 | [BaseForm](docs/components/BaseForm.md) | schema 驱动的动态表单，内置组件白名单与栅格布局 |
 | [BaseFuzzyMatchEmp](docs/components/BaseFuzzyMatchEmp.md) | 按工号、姓名模糊查询在职员工 |
 | [BaseFuzzyMatchOperateType](docs/components/BaseFuzzyMatchOperateType.md) | 按员工类型（操作工 / 职能）工号、姓名模糊查询在职员工 |
+| [BaseIcon](docs/components/BaseIcon.md) | SVG sprite 图标，支持外部图片链接 |
+| [BaseImport](docs/components/BaseImport.md) | 文件导入按钮，选择文件后抛出 `change` 事件 |
 | [BaseInputNumber](docs/components/BaseInputNumber.md) | 数字输入组件，输入时按精度与 min/max 钳制 |
 | [BaseOrgTree](docs/components/BaseOrgTree.md) | 组织架构树，内置输入框触发器与弹窗，首选权限树、无效时回退所属单位树 |
 | [BasePage](docs/components/BasePage.md) | 页面容器组件，统一页面内边距与纵向弹性布局 |
+| [BasePreview](docs/components/BasePreview.md) | 文件预览，支持图片 / PDF / Word / Excel / 视频 / iframe |
 | [BaseQueryEmployeeMultiple](docs/components/BaseQueryEmployeeMultiple.md) | 员工多选组件，远程搜索并回传 `staffCode` / `staffName` |
 | [BaseSearch](docs/components/BaseSearch.md) | 远程搜索下拉组件，按 `api` 取选项并内置防抖 |
 | [BaseSelect](docs/components/BaseSelect.md) | 下拉组件，支持单选 / 多选与自定义 label/value 字段 |
 | [BaseSensitive](docs/components/BaseSensitive.md) | 敏感信息查看/隐藏切换，支持通用解密、业务取数接口与自定义 `detailFn` |
 | [BaseShiftSelect](docs/components/BaseShiftSelect.md) | 通用班次选择组件，展示班次名称与打卡时间，已占用班次置灰禁选 |
 | [BaseShiftTimeCell](docs/components/BaseShiftTimeCell.md) | 排班班次单元格，展示班次时间段并标记跨天 |
+| [BaseStatPanel](docs/components/BaseStatPanel.md) | 统计面板，按 `items` 拉取并格式化展示统计数值 |
 | [BaseSteps](docs/components/BaseSteps.md) | 步骤条组件，`index` 变化时同步高亮步骤 |
 | [BaseTable](docs/components/BaseTable.md) | 自定义表格，`columns` 驱动列渲染，支持 `api` 分页、多选、空态 |
 | [BaseTableSearch](docs/components/BaseTableSearch.md) | 表格搜索组件，schema 驱动搜索项，内置查询 / 重置 / 展开收起 |
+| [BaseText](docs/components/BaseText.md) | 单行滚动文字，内容超宽时自动滚动 |
 | [BaseTimeRecordCell](docs/components/BaseTimeRecordCell.md) | 打卡时间单元格，展示打卡时间段及缺卡、迟到、早退标记 |
 | [BaseTip](docs/components/BaseTip.md) | 通用提示条，白底加粗文案容器，内容由默认插槽传入 |
+| [BaseUnitSearch](docs/components/BaseUnitSearch.md) | 单位选择，适配器取数，支持远程模糊搜索 |
 
 > 注：BaseSearch 需配合 `v-model` 使用（选中值由 `modelValue` 单向驱动）。
 
