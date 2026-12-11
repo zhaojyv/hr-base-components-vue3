@@ -1,10 +1,11 @@
 /*
- * @Description  : Base 组件静态注册表（替代主项目 import.meta.glob，库构建与 d.ts 更稳妥）
+ * @Description  : Base 组件自动注册表（由 scripts/generate-components-index.mjs 生成，请勿手动修改）
+ *                 新增组件：创建 src/components/BaseXxx/index.vue 后，dev / build / typecheck 前会自动重新生成
  */
 
 import type { Component } from 'vue'
-import BaseAuth from './BaseAuth/index.vue'
 import BaseAction from './BaseAction/index.vue'
+import BaseAuth from './BaseAuth/index.vue'
 import BaseBack from './BaseBack/index.vue'
 import BaseBatchImport from './BaseBatchImport/index.vue'
 import BaseCard from './BaseCard/index.vue'
@@ -23,8 +24,8 @@ import BaseOrgTree from './BaseOrgTree/index.vue'
 import BasePage from './BasePage/index.vue'
 import BaseQueryEmployeeMultiple from './BaseQueryEmployeeMultiple/index.vue'
 import BaseSearch from './BaseSearch/index.vue'
-import BaseSensitive from './BaseSensitive/index.vue'
 import BaseSelect from './BaseSelect/index.vue'
+import BaseSensitive from './BaseSensitive/index.vue'
 import BaseShiftSelect from './BaseShiftSelect/index.vue'
 import BaseShiftTimeCell from './BaseShiftTimeCell/index.vue'
 import BaseStatPanel from './BaseStatPanel/index.vue'
@@ -39,8 +40,8 @@ import BaseUnitSearch from './BaseUnitSearch/index.vue'
 
 /** 组件名 → 组件映射（install 时遍历全局注册） */
 export const components: Record<string, Component> = {
-	BaseAuth,
 	BaseAction,
+	BaseAuth,
 	BaseBack,
 	BaseBatchImport,
 	BaseCard,
@@ -59,8 +60,8 @@ export const components: Record<string, Component> = {
 	BasePage,
 	BaseQueryEmployeeMultiple,
 	BaseSearch,
-	BaseSensitive,
 	BaseSelect,
+	BaseSensitive,
 	BaseShiftSelect,
 	BaseShiftTimeCell,
 	BaseStatPanel,
@@ -75,8 +76,8 @@ export const components: Record<string, Component> = {
 }
 
 export {
-	BaseAuth,
 	BaseAction,
+	BaseAuth,
 	BaseBack,
 	BaseBatchImport,
 	BaseCard,
@@ -95,8 +96,8 @@ export {
 	BasePage,
 	BaseQueryEmployeeMultiple,
 	BaseSearch,
-	BaseSensitive,
 	BaseSelect,
+	BaseSensitive,
 	BaseShiftSelect,
 	BaseShiftTimeCell,
 	BaseStatPanel,

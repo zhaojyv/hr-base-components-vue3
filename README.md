@@ -295,6 +295,10 @@ pnpm docs:preview  # 本地预览构建产物
 
 部署说明：`.github/workflows/deploy-docs.yml` 在 `docs/**`、工作流、`package.json`、`pnpm-lock.yaml` 变更推送到 `main` 时触发；首次使用需在仓库 Settings → Pages 将 Source 设为 GitHub Actions（工作流内的 `actions/configure-pages` 会尝试自动启用），私有仓库需套餐支持 Pages。
 
+## 新增组件
+
+创建 `src/components/BaseXxx/index.vue` 后无需手动修改注册表：`src/components/index.ts` 由 `scripts/generate-components-index.mjs` 扫描 `src/components/Base*/index.vue` 自动生成，`dev` / `docs:dev` / `docs:build` / `build` / `typecheck` 前都会执行，也可手动运行 `pnpm gen:components`。`BasePreview` 通过 `preview` 入口单独导出，目录中没有 `index.vue`，因此不参与全局注册。
+
 ## playground 本地开发
 
 ```bash

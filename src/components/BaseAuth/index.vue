@@ -64,13 +64,11 @@ const show = computed(() =>
 		margin-right: 0;
 	}
 }
-</style>
 
-<style lang="scss">
-/* 相邻按钮间距依赖 DOM 兄弟关系，而 slot 内容不带本组件的 scope id：
-   放在 scoped 中会因选择器命中不到兄弟节点而失效，故单独使用非 scoped 样式（选择器均限定 .authBtn，不会外溢） */
-.el-button + .authBtn,
-.authBtn + .el-button {
+/* 相邻按钮间距：slot 内容不带本组件 scope id，且第二样式块（index2.css）不随按需样式加载，
+   故用 :global 合并进 index.css，保证 .el-button 与 .authBtn 相邻时留出间距 */
+:global(.el-button + .authBtn),
+:global(.authBtn + .el-button) {
 	margin-left: 10px;
 }
 </style>

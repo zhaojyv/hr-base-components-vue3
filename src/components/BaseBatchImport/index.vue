@@ -61,13 +61,14 @@
 							</el-button>
 							<template #tip>
 								<div class="tipWrapper">
-									<!-- 下载模板 -->
+									<!-- 下载模板：次级操作，链接样式 -->
 									<div
 										v-if="showTemplate && templateApi"
 										class="templateDownload"
 									>
 										<el-button
-											text
+											link
+											type="primary"
 											:icon="Download"
 											:loading="templateLoading"
 											@click.stop.prevent="handleDownloadTemplate"
@@ -424,9 +425,7 @@ defineExpose({
 
 	.uploadWrapper {
 		flex: 1;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
+		min-width: 0;
 		margin-top: 2px;
 
 		.tipWrapper {
@@ -434,7 +433,7 @@ defineExpose({
 		}
 
 		.templateDownload {
-			margin-top: 4px;
+			margin-top: 8px;
 
 			.el-button {
 				font-size: 13px;
@@ -443,13 +442,28 @@ defineExpose({
 		}
 
 		.el-upload__tip {
+			margin-top: 6px;
 			font-size: 12px;
 			color: var(--el-text-color-secondary);
-			line-height: 20px;
+			line-height: 18px;
 		}
 
+		:deep(.el-upload-list) {
+			margin-top: 8px;
+		}
+
+		/* 已选文件条：圆角浅底 + 内容垂直居中 */
 		:deep(.el-upload-list__item) {
+			display: flex;
+			align-items: center;
+			height: 36px;
+			padding: 0 10px;
+			border-radius: 6px;
 			background-color: var(--el-fill-color-light);
+
+			&:hover {
+				background-color: var(--el-fill-color);
+			}
 		}
 	}
 }
