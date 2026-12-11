@@ -41,7 +41,6 @@ const componentSidebar = [
 		items: [
 			{ text: 'BaseAuth 权限按钮', link: '/components/BaseAuth' },
 			{ text: 'BaseOrgTree 组织架构树', link: '/components/BaseOrgTree' },
-			{ text: 'BaseTreeOld 组织架构树（旧版）', link: '/components/BaseTreeOld' },
 			{ text: 'BaseCompanyTree 公司组织树选择', link: '/components/BaseCompanyTree' }
 		]
 	},
@@ -70,7 +69,7 @@ export default defineConfig({
 	base: '/hr-base-components-vue3/',
 	lang: 'zh-CN',
 	title: 'hr-base-components-vue3',
-	description: 'Vue 3 + Element Plus 通用基础组件库（24 个 Base* 组件）',
+	description: 'Vue 3 + Element Plus 通用基础组件库（23 个 Base* 组件）',
 	lastUpdated: true,
 	themeConfig: {
 		nav: [

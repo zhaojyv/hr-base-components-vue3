@@ -1,6 +1,6 @@
 # 组件总览
 
-hr-base-components-vue3 提供 24 个 `Base*` 组件，覆盖后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。点击组件名进入对应文档（路由：`/components/<组件名>`）。
+hr-base-components-vue3 提供 23 个 `Base*` 组件，覆盖后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。点击组件名进入对应文档（路由：`/components/<组件名>`）。
 
 ## 布局与容器
 
@@ -35,7 +35,6 @@ hr-base-components-vue3 提供 24 个 `Base*` 组件，覆盖后台系统的页�
 | --------------------------------------- | ----------------------------------------------------- |
 | [BaseAuth](./BaseAuth.md)               | 权限按钮，权限树驱动显隐                              |
 | [BaseOrgTree](./BaseOrgTree.md)         | 组织架构树，输入框触发器 + 弹窗，首选权限树、自动降级 |
-| [BaseTreeOld](./BaseTreeOld.md)         | 组织架构树旧版，纯弹窗无输入框触发器                  |
 | [BaseCompanyTree](./BaseCompanyTree.md) | 公司组织树选择，公司节点不可选、仅可选部门            |
 
 ## 员工查询

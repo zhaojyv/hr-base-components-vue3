@@ -4,7 +4,7 @@ layout: home
 hero:
     name: hr-base-components-vue3
     text: Vue 3 + Element Plus 通用基础组件库
-    tagline: 24 个 Base* 组件，覆盖页面容器、搜索表单、表格、组织树、权限按钮等常见后台场景
+    tagline: 23 个 Base* 组件，覆盖页面容器、搜索表单、表格、组织树、权限按钮等常见后台场景
     actions:
         - theme: brand
           text: 组件总览
@@ -51,8 +51,8 @@ createApp(App)
 
 | 适配器键 | 对应组件 | 未注入时行为 |
 | --- | --- | --- |
-| `getUserOrgTree` | BaseOrgTree、BaseTreeOld（首选接口） | 警告 + 尝试 `belongOrgTree` 降级；仍不可用则提示并展示空树 |
-| `belongOrgTree` | BaseOrgTree、BaseTreeOld（降级接口） | 警告 + 提示并展示空树 |
+| `getUserOrgTree` | BaseOrgTree（首选接口） | 警告 + 尝试 `belongOrgTree` 降级；仍不可用则提示并展示空树 |
+| `belongOrgTree` | BaseOrgTree（降级接口） | 警告 + 提示并展示空树 |
 | `getCompanyTree` | BaseCompanyTree | 警告 + 空树 |
 | `getDecryContent` | BaseSensitive（传入 `encryption` 时） | 警告 + 不展示明文 |
 | `getSensitiveFields` | BaseSensitive（按 `params` 取明文） | 警告 + 不展示明文 |

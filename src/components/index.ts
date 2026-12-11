@@ -26,7 +26,6 @@ import BaseTable from './BaseTable/index.vue'
 import BaseTableSearch from './BaseTableSearch/index.vue'
 import BaseTimeRecordCell from './BaseTimeRecordCell/index.vue'
 import BaseTip from './BaseTip/index.vue'
-import BaseTreeOld from './BaseTreeOld/index.vue'
 
 /** 组件名 → 组件映射（install 时遍历全局注册） */
 export const components: Record<string, Component> = {
@@ -52,8 +51,7 @@ export const components: Record<string, Component> = {
 	BaseTable,
 	BaseTableSearch,
 	BaseTimeRecordCell,
-	BaseTip,
-	BaseTreeOld
+	BaseTip
 }
 
 export {
@@ -79,6 +77,5 @@ export {
 	BaseTable,
 	BaseTableSearch,
 	BaseTimeRecordCell,
-	BaseTip,
-	BaseTreeOld
+	BaseTip
 }

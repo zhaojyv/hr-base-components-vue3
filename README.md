@@ -1,13 +1,13 @@
 # hr-base-components-vue3
 
-Vue 3 + Element Plus 的通用基础组件库，提供 24 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
+Vue 3 + Element Plus 的通用基础组件库，提供 23 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
 
 组件库不包含任何业务接口、Pinia store 或权限数据：组织树、解密、模糊查询等业务能力统一通过**适配器（adapters）**由宿主项目注入；按钮级权限由宿主把权限树传入 `BaseAuth` 完成匹配，因此可以被多个项目复用。
 
 ## 特性
 
 - **Vue 3 + Element Plus**：全部组件为 `script setup` + TypeScript 实现，模板、样式与 Element Plus 2.x 对齐。
-- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 24 个组件，也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
+- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 23 个组件，也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
 - **按需产物 + 自动导入**：`preserveModules` 构建，每组件独立模块与独立 CSS，具名导入支持 tree-shaking；内置 `unplugin-vue-components` 解析器，模板中直接写 `<BaseXxx>` 即可按需引入。
 - **适配器注入解耦**：8 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询，库内不写死接口地址与数据结构之外的宿主依赖。
 - **未注入时安全降级**：缺失适配器只打印 `console.warn` 并展示空数据或隐藏内容，不抛错、不阻塞页面渲染。
@@ -117,8 +117,8 @@ export default defineConfig({
 
 | 适配器键 | 签名 | 对应组件 | 未注入时行为 |
 | --- | --- | --- | --- |
-| `getUserOrgTree` | `(params?: { systemCode?: string }) => Promise<响应>` | BaseOrgTree、BaseTreeOld（首选接口） | `console.warn` + 继续尝试 `belongOrgTree` 降级；降级也不可用时弹 `ElMessage.warning('获取组织架构数据失败')` 并展示空树 |
-| `belongOrgTree` | `() => Promise<响应>` | BaseOrgTree、BaseTreeOld（`getUserOrgTree` 缺失或返回无效树时调用） | `console.warn`，随后弹 `ElMessage.warning('获取组织架构数据失败')` 并展示空树 |
+| `getUserOrgTree` | `(params?: { systemCode?: string }) => Promise<响应>` | BaseOrgTree（首选接口） | `console.warn` + 继续尝试 `belongOrgTree` 降级；降级也不可用时弹 `ElMessage.warning('获取组织架构数据失败')` 并展示空树 |
+| `belongOrgTree` | `() => Promise<响应>` | BaseOrgTree（`getUserOrgTree` 缺失或返回无效树时调用） | `console.warn`，随后弹 `ElMessage.warning('获取组织架构数据失败')` 并展示空树 |
 | `getCompanyTree` | `(params?: Record<string, unknown>) => Promise<响应>` | BaseCompanyTree | `console.warn` + 空树 |
 | `getDecryContent` | `(params: { content: string }) => Promise<{ data?: unknown }>` | BaseSensitive（传入 `encryption` 时走通用解密） | `console.warn` + 不展示明文 |
 | `getSensitiveFields` | `(params: Record<string, unknown>) => Promise<{ status?: number; message?: string; data?: unknown }>` | BaseSensitive（未传 `encryption` / `detailFn` 时按 `params` 取明文） | `console.warn` + 不展示明文 |
@@ -130,7 +130,7 @@ export default defineConfig({
 
 适配器返回接口的原始响应即可，组件按以下字段取值：
 
-- **组织树**（BaseOrgTree / BaseTreeOld）：读取 `res.data[0]` 作为根节点；当 `getUserOrgTree` 未注入、返回空树或仅有 `STATISTICS_ROOT` 节点且无子节点时，回退调用 `belongOrgTree`，降级接口需返回 `{ message: 'success', data }`。
+- **组织树**（BaseOrgTree）：读取 `res.data[0]` 作为根节点；当 `getUserOrgTree` 未注入、返回空树或仅有 `STATISTICS_ROOT` 节点且无子节点时，回退调用 `belongOrgTree`，降级接口需返回 `{ message: 'success', data }`。
 - **公司树**（BaseCompanyTree）：需返回 `{ status: 0, data: { orgTreeDtoList } }`，公司节点会被自动置为不可选，只能选部门。
 - **员工模糊查询**：
     - BaseFuzzyMatchEmp 入参为 `{ ...params, keyword }`，读取 `res.data.employeeWorkListRes`，行字段默认 `psncode` / `psnname`（可用 `valueName` / `labelName` 属性覆盖）。
@@ -220,7 +220,6 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 | [BaseTableSearch](docs/components/BaseTableSearch.md) | 表格搜索组件，schema 驱动搜索项，内置查询 / 重置 / 展开收起 |
 | [BaseTimeRecordCell](docs/components/BaseTimeRecordCell.md) | 打卡时间单元格，展示打卡时间段及缺卡、迟到、早退标记 |
 | [BaseTip](docs/components/BaseTip.md) | 通用提示条，白底加粗文案容器，内容由默认插槽传入 |
-| [BaseTreeOld](docs/components/BaseTreeOld.md) | 组织架构树旧版，API 加载、纯弹窗无输入框触发器 |
 
 > 注：BaseSearch 需配合 `v-model` 使用（选中值由 `modelValue` 单向驱动）。
 

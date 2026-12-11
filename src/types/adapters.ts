@@ -20,7 +20,7 @@ export interface HasPermissionOptions {
 
 /** 组件库全局适配器集合 */
 export interface BaseAdapters {
-	/** 组织权限树（BaseOrgTree / BaseTreeOld 首选接口） */
+	/** 组织权限树（BaseOrgTree 首选接口） */
 	getUserOrgTree?: (params?: { systemCode?: string }) => Promise<unknown>
 	/** 所属单位组织树（首选接口无效时的降级接口） */
 	belongOrgTree?: () => Promise<unknown>
