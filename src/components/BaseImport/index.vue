@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, type PropType } from 'vue'
-import { ElButton } from 'element-plus'
+import { ElButton, ElMessage } from 'element-plus'
 import { Upload } from '@element-plus/icons-vue'
 
 defineOptions({ name: 'BaseImport', inheritAttrs: false })
@@ -51,18 +51,46 @@ const props = defineProps({
 })
 
 const emit = defineEmits<{
-	/** 选中文件回传 File；未选择（取消）时回传空串 */
+	/** 选中文件回传 File；未取得文件时回传空串（浏览器取消选择通常不触发 change） */
 	change: [file: File | '']
 }>()
 
 /** 当前实例专属的隐藏 input：避免多实例共用固定 DOM id 时相互覆盖 */
 const inputRef = ref<HTMLInputElement | null>(null)
 
+/**
+ * accept 中声明的扩展名规则（忽略 MIME 规则）
+ * @returns 小写扩展名数组，如 .xlsx
+ */
+function getAcceptExtensions(): string[] {
+	return (props.accept || '')
+		.split(',')
+		.map((rule) => rule.trim().toLowerCase())
+		.filter((rule) => rule.startsWith('.'))
+}
+
+/**
+ * 按 accept 做扩展名二次校验：原生 accept 只影响选择框，用户仍可切换为「所有文件」
+ * @param name 文件名
+ * @returns 是否命中；accept 未声明扩展名时不做限制
+ */
+function isExtensionAccepted(name: string): boolean {
+	const extensions = getAcceptExtensions()
+	if (!extensions.length) return true
+	const lower = (name || '').toLowerCase()
+	return extensions.some((extension) => lower.endsWith(extension))
+}
+
 /** 选择文件后回传并复位 input，保证同一文件可重复选择 */
 const handleFileChange = (event: Event): void => {
 	const input = event.target as HTMLInputElement
 	const file = input.files && input.files.length > 0 ? input.files[0] : ''
 	input.value = ''
+	if (file && !isExtensionAccepted(file.name)) {
+		ElMessage.warning(`仅支持 ${getAcceptExtensions().join('、')} 格式的文件`)
+		emit('change', '')
+		return
+	}
 	emit('change', file)
 }
 

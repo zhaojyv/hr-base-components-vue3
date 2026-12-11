@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, type PropType } from 'vue'
+import { computed, type PropType } from 'vue'
 
 defineOptions({ name: 'BaseSteps' })
 
@@ -58,17 +58,12 @@ const props = defineProps({
 	}
 })
 
-/** 内部步骤值：由 props.index 同步而来 */
-const step = ref(1)
-
-// index 变化时同步内部步骤；immediate 保证初始值生效（与 Vue2 版本行为一致）
-watch(
-	() => props.index,
-	(val) => {
-		step.value = val
-	},
-	{ immediate: true }
-)
+/**
+ * 内部步骤值：直接由 props.index 推导并钳制到 [0, list.length]
+ * - index < 1：无高亮
+ * - index > list.length：全部高亮
+ */
+const step = computed(() => Math.min(Math.max(props.index, 0), props.list.length))
 </script>
 
 <style scoped lang="scss">
@@ -81,7 +76,7 @@ watch(
 		overflow: hidden;
 		.step-item {
 			position: relative;
-			background-color: #ffffff;
+			background-color: var(--el-bg-color);
 			&::after {
 				content: '';
 				position: absolute;
@@ -89,7 +84,7 @@ watch(
 				left: 100%;
 				width: 1000000px;
 				height: 2px;
-				background-color: #c0c4cc;
+				background-color: var(--el-text-color-disabled);
 				transform: translateY(-50%);
 			}
 			.step-icon {
@@ -99,7 +94,7 @@ watch(
 				font-style: italic;
 				margin-bottom: 10px;
 				line-height: 20px;
-				color: #c0c4cc;
+				color: var(--el-text-color-disabled);
 			}
 			.step-title {
 				text-align: center;
@@ -107,7 +102,7 @@ watch(
 			.step-desc {
 				margin-top: 2px;
 				font-size: 10px;
-				color: #90979e;
+				color: var(--el-text-color-secondary);
 				text-align: center;
 			}
 			&:last-child {

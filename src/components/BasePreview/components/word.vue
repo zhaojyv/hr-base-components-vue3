@@ -8,31 +8,20 @@
  *
 -->
 <template>
-	<el-dialog
-		v-model="dialogVisible"
-		title="预览"
-		append-to-body
-		destroy-on-close
-		width="90%"
+	<PreviewShell
+		:url="props.url"
+		:loading="loading"
 		@closed="handleClosed"
 	>
 		<div
-			v-loading="loading"
-			element-loading-text="文件解析中"
-			class="previewBody"
-		>
-			<div
-				v-if="fileUrl"
-				ref="wordRef"
-				class="previewContainer"
-			></div>
-			<BaseEmpty v-else />
-		</div>
-		<template #footer>
+			ref="wordRef"
+			class="previewContainer"
+		></div>
+		<template #footer="{ close }">
 			<el-button
 				type="primary"
 				plain
-				@click="dialogVisible = false"
+				@click="close"
 			>
 				关闭
 			</el-button>
@@ -43,24 +32,18 @@
 				保存
 			</el-button>
 		</template>
-	</el-dialog>
+	</PreviewShell>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElButton } from 'element-plus'
 import jsPreviewDocx from '@js-preview/docx'
 import '@js-preview/docx/lib/index.css'
-import BaseEmpty from '../../BaseEmpty/index.vue'
+import PreviewShell from './PreviewShell.vue'
+import { runPreview, type JsPreviewer } from '../utils'
 
 defineOptions({ name: 'WordPreview' })
-
-/** 预览器能力（@js-preview/docx 实例） */
-interface DocxPreviewer {
-	preview: (url: string) => Promise<void>
-	save?: (name: string) => void
-	destroy: () => void
-}
 
 const props = defineProps({
 	/** docx 文件地址 */
@@ -80,12 +63,10 @@ const emit = defineEmits<{
 	closed: []
 }>()
 
-const dialogVisible = ref(false)
-const fileUrl = ref('')
 const loading = ref(false)
 /** 渲染容器：用 ref 代替固定 DOM id，保证多实例互不干扰 */
 const wordRef = ref<HTMLElement | null>(null)
-let docxPreviewer: DocxPreviewer | null = null
+let docxPreviewer: JsPreviewer | null = null
 
 /**
  * Word 文档预览
@@ -94,25 +75,21 @@ let docxPreviewer: DocxPreviewer | null = null
 const init = (url: string): void => {
 	if (!wordRef.value) return
 	loading.value = true
-	docxPreviewer = jsPreviewDocx.init(wordRef.value) as DocxPreviewer
-	docxPreviewer
-		.preview(url)
-		.then(() => {
+	const previewer = jsPreviewDocx.init(wordRef.value) as JsPreviewer
+	docxPreviewer = previewer
+	// preview 返回 Promise：失败有提示，成功/失败都复位 loading，避免遮罩卡死或出现未捕获拒绝
+	runPreview(previewer, url, {
+		errorMessage: 'Word 文件解析失败',
+		onSettled: () => {
 			loading.value = false
-		})
-		.catch((error: unknown) => {
-			console.error('[BasePreview] Word 解析失败', error)
-			loading.value = false
-			ElMessage.error('Word 文件解析失败')
-		})
+		}
+	})
 }
 
 watch(
 	() => props.url,
 	async (newVal) => {
 		if (!newVal) return
-		fileUrl.value = newVal
-		dialogVisible.value = true
 		// 弹框内容渲染完成后容器才存在，需等一次 DOM 更新再初始化
 		await nextTick()
 		init(newVal)
@@ -123,30 +100,25 @@ watch(
 )
 
 const handleSave = (): void => {
-	docxPreviewer?.save?.(props.name)
+	docxPreviewer?.save(props.name)
+}
+
+/** 释放预览器：关闭与入口直接卸载（render(null)）两条路径都要走到 */
+const destroyPreviewer = (): void => {
+	docxPreviewer?.destroy()
+	docxPreviewer = null
 }
 
 const handleClosed = (): void => {
-	docxPreviewer?.destroy()
-	docxPreviewer = null
-	fileUrl.value = ''
+	destroyPreviewer()
+	loading.value = false
 	emit('closed')
 }
 
-// 入口重复预览时会直接卸载组件（render(null)），此时 @closed 不触发，需在此释放预览器
-onBeforeUnmount(() => {
-	docxPreviewer?.destroy()
-	docxPreviewer = null
-})
+onBeforeUnmount(destroyPreviewer)
 </script>
 
 <style scoped lang="scss">
-.previewBody {
-	height: 70vh;
-	width: 100%;
-	overflow: auto;
-}
-
 .previewContainer {
 	width: 100%;
 	height: 100%;

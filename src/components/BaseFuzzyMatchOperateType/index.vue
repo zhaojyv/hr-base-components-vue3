@@ -9,12 +9,13 @@
 -->
 <template>
 	<el-select
-		v-model.trim="currentData"
+		v-model="currentData"
 		:placeholder="placeholder"
 		clearable
 		:filterable="true"
 		remote
 		:reserve-keyword="false"
+		:multiple="multiple"
 		:disabled="disabled"
 		style="width: 100%"
 		:loading="loading"
@@ -36,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useAttrs, watch, type PropType } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type PropType } from 'vue'
 import { ElMessage } from 'element-plus'
 import debounce from '../../utils/debounce'
 import { getAdapter, resolveAdapters } from '../../config'
@@ -71,6 +72,21 @@ const props = defineProps({
 		type: Boolean,
 		default: false
 	},
+	/** 是否多选 */
+	multiple: {
+		type: Boolean,
+		default: false
+	},
+	/** 选项值字段名（默认工号） */
+	valueName: {
+		type: String,
+		default: 'psncode'
+	},
+	/** 选项文本字段名（默认姓名） */
+	labelName: {
+		type: String,
+		default: 'psnname'
+	},
 	// 组件级适配器（优先于全局配置）
 	adapter: {
 		type: Object as PropType<Partial<BaseAdapters>>,
@@ -85,14 +101,9 @@ const emit = defineEmits<{
 	change: [value: unknown]
 }>()
 
-const attrs = useAttrs()
 const loading = ref(false)
 const options = ref<Array<EmployeeRow & Record<string, unknown>>>([])
 const currentData = ref<string | number | unknown[]>('')
-
-// 选项值/文本字段允许父组件通过 valueName/labelName 覆盖，默认取工号与姓名
-const valueName = computed(() => String(attrs.valueName || 'psncode'))
-const labelName = computed(() => String(attrs.labelName || 'psnname'))
 
 // 初始化防抖函数，避免每次调用重新创建
 const debouncedSearch = debounce((query: string) => handleSearch(query), 300)
@@ -115,6 +126,16 @@ watch(
 
 function search(query: string): void {
 	debouncedSearch(query)
+}
+
+/**
+ * 选项文案：工号-姓名，缺值字段跳过，避免出现「undefined-undefined」
+ * @param item 接口返回的员工行
+ */
+function buildOptionName(item: Record<string, unknown>): string {
+	return [item[props.valueName], item[props.labelName]]
+		.filter((value) => value !== undefined && value !== null && value !== '')
+		.join('-')
 }
 
 function handleSearch(query: string): void {
@@ -158,7 +179,7 @@ function handleSearch(query: string): void {
 			options.value = list.map((item) => {
 				return {
 					...item,
-					name: item[valueName.value] + '-' + item[labelName.value]
+					name: buildOptionName(item)
 				} as EmployeeRow & Record<string, unknown>
 			})
 		})
@@ -173,15 +194,15 @@ function handleSearch(query: string): void {
 }
 
 function searchChange(e: string | Array<string | number>): void {
-	if (attrs.multiple) {
+	if (props.multiple) {
 		const selected = options.value.filter((element) => {
-			return (e as unknown[]).indexOf(element[valueName.value]) > -1
+			return (e as unknown[]).indexOf(element[props.valueName]) > -1
 		})
 		emit('update:modelValue', e)
 		emit('change', selected)
 	} else {
 		const selected = options.value.find((element) => {
-			return element[valueName.value] === e
+			return element[props.valueName] === e
 		})
 		emit('update:modelValue', e)
 		emit('change', selected)

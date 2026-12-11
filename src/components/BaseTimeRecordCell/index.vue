@@ -107,10 +107,16 @@ defineExpose({ isNextDay })
 
 <style scoped lang="scss">
 /* 源项目由全局 #app 作用域提供，插件内自包含（颜色与源项目一致） */
+/* 缺卡/迟到/早退为业务状态红，非 Element Plus 语义色（danger 为 #f56c6c），保持业务视觉一致 */
 .reds {
 	color: #eb2d2d;
 }
+/* 可点击时间文案的品牌紫（与源项目主题色一致），非 Element Plus 主题变量 */
 .blues {
 	color: #9547ec;
+}
+/* 打卡行为详情入口，给出可点击的手型反馈 */
+.cp {
+	cursor: pointer;
 }
 </style>

@@ -8,31 +8,22 @@
  *
 -->
 <template>
-	<el-dialog
-		v-model="dialogVisible"
-		title="预览"
-		append-to-body
-		destroy-on-close
-		width="90%"
+	<PreviewShell
+		:url="props.url"
+		:loading="loading"
 		@closed="handleClosed"
 	>
-		<div
-			v-loading="loading"
-			element-loading-text="文件解析中"
-			class="previewBody"
-		>
-			<PDF
-				v-if="fileUrl"
-				:src="fileUrl"
-				:page="current"
-				:scroll-threshold="0"
-				:show-page-tooltip="false"
-				class="previewPdf"
-				@on-pdf-init="handlePdfInit"
-				@on-page-change="handlePageChange"
-			/>
-			<BaseEmpty v-else />
-		</div>
+		<PDF
+			:src="props.url"
+			:page="current"
+			:scroll-threshold="0"
+			:show-page-tooltip="false"
+			class="previewPdf"
+			@on-pdf-init="handlePdfInit"
+			@on-page-change="handlePageChange"
+			@on-complete="handleComplete"
+			@on-error="handleError"
+		/>
 		<template #footer>
 			<el-config-provider :locale="locale">
 				<el-pagination
@@ -47,14 +38,15 @@
 				/>
 			</el-config-provider>
 		</template>
-	</el-dialog>
+	</PreviewShell>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { ElConfigProvider, ElMessage, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import PDF from 'pdf-vue3'
-import BaseEmpty from '../../BaseEmpty/index.vue'
+import PreviewShell from './PreviewShell.vue'
 
 defineOptions({ name: 'PdfPagePreview' })
 
@@ -68,6 +60,11 @@ const props = defineProps({
 	url: {
 		type: String,
 		default: ''
+	},
+	/** 文件名（保存时使用） */
+	name: {
+		type: String,
+		default: ''
 	}
 })
 
@@ -77,21 +74,16 @@ const emit = defineEmits<{
 }>()
 
 const locale = zhCn
-const dialogVisible = ref(false)
 const loading = ref(false)
 const current = ref(1)
 const total = ref(0)
 const showPage = ref(false)
-/** 预览地址：统一由 url prop 驱动（原实现 show() 写入未声明的 src，导致直接调用时预览空白） */
-const fileUrl = ref('')
 
 watch(
 	() => props.url,
 	(newVal) => {
 		if (!newVal) return
 		loading.value = true
-		fileUrl.value = newVal
-		dialogVisible.value = true
 	},
 	{
 		immediate: true
@@ -110,6 +102,19 @@ const handlePdfInit = (payload: PdfInitPayload): void => {
 	loading.value = false
 }
 
+/** 文档加载完成：兜底复位 loading（首屏滚动渲染较慢时 onPdfInit 可能晚于文档就绪） */
+const handleComplete = (): void => {
+	loading.value = false
+}
+
+/** 文档加载/渲染失败：复位 loading 并提示，避免遮罩一直停留 */
+const handleError = (error: Error): void => {
+	console.error('[BasePreview] PDF 加载失败', error)
+	loading.value = false
+	showPage.value = false
+	ElMessage.error('PDF 文件解析失败')
+}
+
 /** 页码变更（滚动/翻页组件回传） */
 const handlePageChange = (page: number): void => {
 	current.value = page
@@ -119,18 +124,12 @@ const handleClosed = (): void => {
 	showPage.value = false
 	current.value = 1
 	total.value = 0
-	fileUrl.value = ''
+	loading.value = false
 	emit('closed')
 }
 </script>
 
 <style scoped lang="scss">
-.previewBody {
-	height: 70vh;
-	width: 100%;
-	overflow: auto;
-}
-
 .previewPdf {
 	height: 100%;
 }

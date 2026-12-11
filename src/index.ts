@@ -5,10 +5,13 @@
 import type { App } from 'vue'
 import { components } from './components'
 import { setBaseAdapters } from './config'
+import { setTheme, DEFAULT_THEME_COLOR } from './utils/theme'
 import type { BaseComponentsOptions } from './types/adapters'
 
 export * from './types/adapters'
 export { setBaseAdapters } from './config'
+export { setTheme, DEFAULT_THEME_COLOR } from './utils/theme'
+export { hexToRgb, rgbToHex, getLightColor, getDarkColor } from './utils/color'
 export * from './components'
 export * from './hooks'
 export * from './utils/permission'
@@ -30,6 +33,8 @@ const install = (app: App, options?: BaseComponentsOptions): void => {
 	if (options?.adapters) {
 		setBaseAdapters(options.adapters)
 	}
+	// 默认应用库主题色（#9547ec），可通过 options.themeColor 或后续 setTheme 覆盖
+	setTheme(options?.themeColor || DEFAULT_THEME_COLOR)
 	Object.keys(components).forEach((name) => {
 		app.component(name, components[name])
 	})

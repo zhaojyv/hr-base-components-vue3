@@ -18,7 +18,7 @@
 			v-model="formData"
 			:is-col="isCol"
 			:disabled="disabled"
-			:label-width="inline ? '' : labelWidth"
+			:label-width="inlineValue ? '' : labelWidth"
 			:inline="inlineValue"
 			:schema="formSchema"
 			:limit="limit"
@@ -29,9 +29,13 @@
 		>
 			<template
 				v-for="item in slotsList"
-				#[item]
+				#[item]="scope"
 			>
-				<slot :name="item"></slot>
+				<!-- 转发 BaseForm 提供的作用域（modelValue / componentProp），页面插槽才能拿到当前值 -->
+				<slot
+					:name="item"
+					v-bind="scope"
+				></slot>
 			</template>
 			<el-button
 				v-if="showLimit && schema.length > limit"
@@ -80,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useAttrs, useSlots, watch, type PropType } from 'vue'
+import { computed, nextTick, ref, useAttrs, useSlots, watch, type PropType } from 'vue'
 import { ArrowDown, ArrowUp, Refresh, Search } from '@element-plus/icons-vue'
 import type { FormRules } from 'element-plus'
 import BaseForm from '../BaseForm/index.vue'
@@ -180,8 +184,11 @@ const col = { xs: 24, sm: 12, md: 8, lg: 6 }
 const showMoreSearch = ref(false)
 const schemaList = ref<SearchSchemaItem[]>([])
 
-/** BaseForm 的 inline 为布尔 prop；沿用旧契约允许传字符串，这里仅做类型收口，真值语义不变 */
-const inlineValue = computed(() => props.inline as boolean)
+/** BaseForm 的 inline 为布尔 prop；沿用旧契约允许传字符串，'false' / 空串按 false 处理 */
+const inlineValue = computed<boolean>(() => {
+	if (typeof props.inline === 'string') return props.inline !== 'false' && props.inline !== ''
+	return props.inline
+})
 
 /** BaseForm 渲染层 schema 类型比页面配置更严格，运行时结构一致，绑定处做一次收窄转换 */
 const formSchema = computed(() => schemaList.value as unknown as BaseFormSchema[])
@@ -266,6 +273,11 @@ function refreshSchemaList(): void {
 async function handleSearch(): Promise<void> {
 	const form = baseFormRef.value
 	if (hasRules.value && form) {
+		// 折叠态下未渲染的项不在表单中，无法参与校验：先展开全部项再校验
+		if (!showMoreSearch.value) {
+			expandAllItems()
+			await nextTick()
+		}
 		let valid = true
 		if (typeof form.validateSafe === 'function') {
 			valid = await form.validateSafe()
@@ -297,13 +309,19 @@ function handleChange(val: Record<string, unknown>): void {
 	emit('update:modelValue', val)
 }
 
+/** 展开全部搜索项（查询前校验未渲染项时使用） */
+function expandAllItems(): void {
+	showMoreSearch.value = true
+	schemaList.value = props.schema
+}
+
 /** 展开 / 收起更多搜索项 */
 function handleLimit(): void {
-	showMoreSearch.value = !showMoreSearch.value
 	if (showMoreSearch.value) {
-		schemaList.value = props.schema
-	} else {
+		showMoreSearch.value = false
 		schemaList.value = props.schema.slice(0, props.limit)
+	} else {
+		expandAllItems()
 	}
 }
 
@@ -345,7 +363,7 @@ defineExpose({ handleSearch, handleReset, handleLimit, refreshSchemaList })
 
 <style scoped lang="scss">
 .BaseTableSearch {
-	background-color: #fff;
+	background-color: var(--el-bg-color);
 	padding: 16px 16px 0;
 	margin-bottom: 10px;
 	flex-shrink: 0;
@@ -369,8 +387,8 @@ defineExpose({ handleSearch, handleReset, handleLimit, refreshSchemaList })
 	padding: 0 3px;
 	text-align: center;
 	border-radius: 8px;
-	background-color: #f56c6c;
-	color: #fff;
+	background-color: var(--el-color-danger);
+	color: var(--el-color-white);
 	font-size: 11px;
 }
 </style>

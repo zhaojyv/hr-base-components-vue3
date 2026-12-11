@@ -50,4 +50,6 @@ export interface BaseAdapters {
 export interface BaseComponentsOptions {
 	/** 全局适配器配置 */
 	adapters?: Partial<BaseAdapters>
+	/** 主题主色（缺省 #9547ec）；安装时写入 Element Plus 主色变量，也可后续调用 setTheme 覆盖 */
+	themeColor?: string
 }

@@ -92,42 +92,18 @@ import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getAdapter, resolveAdapters } from '../../config'
 import type { BaseAdapters } from '../../types/adapters'
+import {
+	buildOrgTreeSubmitPayload,
+	getSelectedNodes as collectSelectedNodes,
+	isValidTreeData as checkTreeData,
+	type CheckedInfo,
+	type OrgTreeNode,
+	type OrgTreeSubmitPayload,
+	type SelectedOrgPayload,
+	type TreeInstance
+} from './utils'
 
 defineOptions({ name: 'BaseOrgTree' })
-
-/** 组织树节点 */
-interface OrgTreeNode {
-	orgCode: string
-	orgName: string
-	childList?: OrgTreeNode[]
-	[key: string]: unknown
-}
-
-/** el-tree 节点实例中本组件访问的字段 */
-interface TreeChildNode {
-	checked?: boolean
-	indeterminate?: boolean
-	childNodes?: TreeChildNode[]
-	data: OrgTreeNode
-}
-
-/** el-tree 实例暴露的 API 子集 */
-interface TreeInstance {
-	filter: (value: string) => void
-	setCheckedKeys: (keys: Array<string | number>) => void
-	root?: TreeChildNode
-}
-
-/** 勾选事件回调载荷 */
-interface CheckedInfo {
-	checkedKeys: Array<string | number>
-}
-
-/** 已选组织的回填数据 */
-interface SelectedOrgPayload {
-	orgCodeList?: string[]
-	orgNameList?: string
-}
 
 const props = defineProps({
 	// 默认展开的节点
@@ -160,7 +136,7 @@ const props = defineProps({
 const adapters = computed(() => resolveAdapters(props.adapter))
 
 const emit = defineEmits<{
-	treeSubmit: [payload: { codes: string[]; names: string; nodes: OrgTreeNode[] }]
+	treeSubmit: [payload: OrgTreeSubmitPayload]
 }>()
 
 const dialogVisible = ref(false)
@@ -244,7 +220,7 @@ function handleCheckChange(data: OrgTreeNode, checked: CheckedInfo): void {
  */
 function filterNode(value: string, data: OrgTreeNode): boolean {
 	if (!value) return true
-	return data.orgName.includes(value)
+	return (data.orgName || '').includes(value)
 }
 
 /** 清空已选项并重建树（default-checked-keys 仅在挂载时生效） */
@@ -277,17 +253,11 @@ function handleInputClear(): void {
 }
 
 /**
- * 判断首选接口返回的组织树是否可用
+ * 判断首选接口返回的组织树是否可用（纯逻辑见 utils.ts）
  * @param res 接口响应
  */
 function isValidTreeData(res?: { data?: Array<{ orgCode?: string; childList?: OrgTreeNode[] }> }): boolean {
-	return Boolean(
-		res &&
-		res.data &&
-		res.data.length > 0 &&
-		res.data[0] &&
-		!(res.data[0].orgCode === 'STATISTICS_ROOT' && (res.data[0].childList || []).length === 0)
-	)
+	return checkTreeData(res)
 }
 
 /** 加载组织树：首选权限树；首选缺失或无效时回退所属单位树 */
@@ -332,40 +302,19 @@ async function loadTreeData(): Promise<void> {
 }
 
 /**
- * 收集勾选节点：勾选节点直接收集，半选节点继续下钻
+ * 收集勾选节点：勾选节点直接收集，半选节点继续下钻（纯逻辑见 utils.ts）
  * @returns 勾选的组织数据
  */
 function getSelectedNodes(): OrgTreeNode[] {
-	const checkedNodes: OrgTreeNode[] = []
-	const traverse = (node: TreeInstance | TreeChildNode): void => {
-		const rootNode = (node as TreeInstance).root
-		const childNodes = rootNode ? rootNode.childNodes : (node as TreeChildNode).childNodes
-		const list = childNodes || []
-		list.forEach((child) => {
-			if (child.checked) {
-				checkedNodes.push(child.data)
-			}
-			if (child.indeterminate) {
-				traverse(child)
-			}
-		})
-	}
-	treeRef.value && traverse(treeRef.value)
-	return checkedNodes
+	return collectSelectedNodes(treeRef.value)
 }
 
 /** 确认选择：汇总编码/名称并通知父组件 */
 function handleSubmit(): void {
-	const selectedNodes = getSelectedNodes()
-	const nameString = selectedNodes.map((node) => node.orgName).join('、')
-	const codeArray = selectedNodes.map((node) => node.orgCode)
-	selectedNames.value = nameString
-	selectedCodes.value = codeArray
-	emit('treeSubmit', {
-		codes: codeArray,
-		names: nameString,
-		nodes: selectedNodes
-	})
+	const payload = buildOrgTreeSubmitPayload(getSelectedNodes())
+	selectedNames.value = payload.names
+	selectedCodes.value = payload.codes
+	emit('treeSubmit', payload)
 	handleClose()
 }
 
@@ -382,7 +331,7 @@ function showTree(event: FocusEvent): void {
 	})
 }
 
-// 对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用 clearTree，部分场景用 open/setValue）
+// 内部方法，非稳定 API：对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用 clearTree，部分场景用 open/setValue）
 defineExpose({
 	open,
 	setValue,
@@ -418,10 +367,10 @@ defineExpose({
 
 	.tree-wrapper {
 		overflow-y: auto;
-		border: 1px solid #e4e7ed;
+		border: 1px solid var(--el-border-color-light);
 		border-radius: 4px;
 		padding: 10px;
-		background-color: #f9f9f9;
+		background-color: var(--el-fill-color-lighter);
 
 		.tree-component {
 			min-height: 400px;

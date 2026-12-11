@@ -36,6 +36,7 @@ import { ElMessage } from 'element-plus'
 import { getAdapter, resolveAdapters } from '../../config'
 import type { BaseAdapters } from '../../types/adapters'
 import debounce from '../../utils/debounce'
+import { isResSuccess } from '../../utils'
 
 defineOptions({ name: 'BaseUnitSearch' })
 
@@ -47,13 +48,23 @@ interface UnitOption {
 	unitName: string
 }
 
+/** searchUnit 适配器签名 */
+type SearchUnitAdapter = NonNullable<BaseAdapters['searchUnit']>
+
 /** 远程搜索防抖时长（毫秒） */
 const SEARCH_DEBOUNCE = 300
 
-/** 全量单位缓存：多 Tab/多实例复用，避免每次挂载重复请求 */
-let allUnitsCache: UnitOption[] | null = null
-/** 全量单位加载中的共享请求：并发调用复用同一 Promise */
-let allUnitsPromise: Promise<UnitOption[]> | null = null
+/**
+ * 全量单位缓存：按 searchUnit 函数引用隔离（WeakMap 键为函数对象）
+ * 不同接口 / 租户 / 数据权限注入不同函数时自然互不串数据；函数被回收后缓存随之释放
+ */
+const allUnitsCache = new WeakMap<SearchUnitAdapter, UnitOption[]>()
+/** 全量单位加载中的共享请求：同一 searchUnit 的并发调用复用同一 Promise */
+const allUnitsPromise = new WeakMap<SearchUnitAdapter, Promise<UnitOption[]>>()
+/** 已出现过的适配器引用：clearUnitsCache 时逐个删除缓存/在途请求（WeakMap 不可遍历） */
+const knownAdapters = new Set<SearchUnitAdapter>()
+/** 缓存代际：清理后在途请求返回时不得再写回缓存 */
+let cacheVersion = 0
 
 const props = defineProps({
 	/** 单位链路编号（查询参数） */
@@ -104,38 +115,39 @@ const normalizeUnits = (list: Array<{ unitPk: string; unitName: string }>): Unit
 	list.map((item) => ({ unitPk: item.unitPk, unitName: item.unitName }))
 
 /** 按关键字请求单位列表，失败抛出便于调用方统一提示 */
-const requestUnits = async (keyword: string): Promise<UnitOption[]> => {
-	const searchUnit = getAdapter(adapters.value, 'searchUnit', 'BaseUnitSearch')
-	if (!searchUnit) {
-		// 未注入适配器时保持空列表，由调用方感知配置缺失
-		ElMessage.warning('未配置单位搜索适配器（searchUnit），单位列表不可用')
-		return []
-	}
+const requestUnits = async (searchUnit: SearchUnitAdapter, keyword: string): Promise<UnitOption[]> => {
 	const res = await searchUnit(keyword)
-	if (res.status !== 0) throw new Error(res.message || '单位查询失败')
+	if (!isResSuccess(res)) throw new Error(res.message || '单位查询失败')
 	return normalizeUnits(res.data || [])
 }
 
-/** 获取全量单位：命中缓存直接返回，加载中复用同一 Promise */
-const fetchAllUnits = (): Promise<UnitOption[]> => {
-	if (allUnitsCache) return Promise.resolve(allUnitsCache)
-	if (!allUnitsPromise) {
-		allUnitsPromise = requestUnits('')
-			.then((list) => {
-				if (list.length > 0) {
-					allUnitsCache = list
-				} else {
-					// 适配器缺失时返回空列表：不写缓存，补齐适配器后仍可重新拉取
-					allUnitsPromise = null
-				}
-				return list
-			})
-			.catch((error) => {
-				allUnitsPromise = null
-				throw error
-			})
-	}
-	return allUnitsPromise
+/** 取当前生效的 searchUnit 适配器：未注入时提示一次并按空列表降级 */
+const resolveSearchUnit = (): SearchUnitAdapter | undefined => {
+	const searchUnit = getAdapter(adapters.value, 'searchUnit', 'BaseUnitSearch')
+	if (!searchUnit) ElMessage.warning('未配置单位搜索适配器（searchUnit），单位列表不可用')
+	return searchUnit
+}
+
+/** 获取全量单位：按 searchUnit 引用命中缓存直接返回，加载中复用同一 Promise */
+const fetchAllUnits = (searchUnit: SearchUnitAdapter): Promise<UnitOption[]> => {
+	const cached = allUnitsCache.get(searchUnit)
+	if (cached) return Promise.resolve(cached)
+	const pending = allUnitsPromise.get(searchUnit)
+	if (pending) return pending
+	knownAdapters.add(searchUnit)
+	const version = cacheVersion
+	const request = requestUnits(searchUnit, '')
+		.then((list) => {
+			// 空列表（如适配器临时返回空）或缓存已清理时不写缓存，后续仍可重新拉取
+			if (version === cacheVersion && list.length > 0) allUnitsCache.set(searchUnit, list)
+			return list
+		})
+		.finally(() => {
+			// 清理后可能有新的在途请求，只删除本代际的 Promise
+			if (version === cacheVersion) allUnitsPromise.delete(searchUnit)
+		})
+	allUnitsPromise.set(searchUnit, request)
+	return request
 }
 
 /** 加载单位：关键字为空取全量缓存，否则远程模糊查询 */
@@ -143,7 +155,12 @@ const loadUnits = async (keyword: string): Promise<void> => {
 	const currentId = ++requestId
 	loading.value = true
 	try {
-		const list = keyword ? await requestUnits(keyword) : await fetchAllUnits()
+		const searchUnit = resolveSearchUnit()
+		const list = !searchUnit
+			? []
+			: keyword
+				? await requestUnits(searchUnit, keyword)
+				: await fetchAllUnits(searchUnit)
 		if (currentId !== requestId) return
 		unitOptions.value = list
 	} catch (error) {
@@ -174,22 +191,47 @@ const handleChange = (value?: string): void => {
 	emit('update:unitPk', unit ? unit.unitPk : '')
 }
 
-// 父级清空 unitPk（重置）时恢复全部单位并清除回显名称
+// 父级清空 unitPk（重置）时清除回显名称：本地过滤模式恢复全量选项，远程模式只清空结果
 watch(
 	() => props.unitPk,
 	(value, oldValue) => {
-		if (!value && oldValue) {
+		if (value === oldValue) return
+		if (!value) {
 			selectedUnitName.value = ''
+			if (props.isFuzzySearch) {
+				unitOptions.value = []
+				return
+			}
 			loadUnits('')
+			return
 		}
+		// 父级直接把 unitPk 改成另一个值时，旧名称不能继续用于回显
+		if (!unitOptions.value.some((item) => item.unitPk === value)) selectedUnitName.value = ''
 	}
 )
 
 onMounted(() => {
+	// 远程模糊搜索模式不预拉全量：避免无谓的全量请求，输入关键字后再查
+	if (props.isFuzzySearch) return
 	loadUnits('')
 })
 
 onBeforeUnmount(() => {
 	debouncedSearch.cancel()
 })
+
+/**
+ * 清空当前 searchUnit 的全量缓存
+ * 数据权限变化（切换用户 / 组织）后调用，下一次取全量会重新请求
+ */
+function clearUnitsCache(): void {
+	cacheVersion++
+	knownAdapters.forEach((adapter) => {
+		allUnitsCache.delete(adapter)
+		allUnitsPromise.delete(adapter)
+	})
+	knownAdapters.clear()
+}
+
+defineExpose({ clearUnitsCache })
 </script>

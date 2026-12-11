@@ -10,13 +10,13 @@
 
 import { createVNode, nextTick, render, type Component, type VNode } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getFileExtension, isClient, isImage } from './utils'
+import { getFileExtension, isClient, isImage, isSafeResourceUrl, resolveFileName } from './utils'
 
 /** 预览参数 */
 export interface PreviewOptions {
 	/** 文件地址 */
 	fileUrl: string
-	/** 文件名（缺省时取地址最后一段，用于保存按钮的文件名与类型判定） */
+	/** 文件名（缺省时取地址最后一段；无扩展名时按地址扩展名补齐，用于类型判定与保存文件名） */
 	fileName?: string
 	/** 打开方式：iframe 内嵌预览；window 直接新窗口打开 */
 	type?: 'iframe' | 'window'
@@ -46,9 +46,12 @@ function destroyPreview(): void {
 	previewContainer = null
 }
 
-/** 补全文件名（不修改调用方传入的 options） */
+/**
+ * 补全文件名（不修改调用方传入的 options）
+ * 判型与保存名统一使用解析后的同一字符串：fileName 无扩展名时回退 fileUrl 的扩展名
+ */
 function resolveName(options: PreviewOptions): PreviewOptions & { fileName: string } {
-	const fileName = options.fileName || options.fileUrl.split(/[?#]/)[0].split('/').pop() || ''
+	const fileName = resolveFileName(options.fileName, options.fileUrl)
 	return { ...options, fileName }
 }
 
@@ -99,17 +102,24 @@ export function createPreview(options: PreviewOptions): void {
 		ElMessage.warning('请传入路径')
 		return
 	}
+	// 协议白名单：仅允许 http(s)/blob/data，javascript:、file: 等地址既不预览也不新窗口打开
+	if (!isSafeResourceUrl(options.fileUrl)) {
+		ElMessage.warning('文件地址不支持预览，仅支持 http(s)、blob、data 协议')
+		return
+	}
+	// 判型与保存名共用解析后的文件名
+	const resolvedOptions = resolveName(options)
 	// type 为 iframe 时按内嵌方式预览，为 window 时交由浏览器直接打开
 	if (options.type === 'iframe') {
-		preview(() => import('./components/iframe.vue'), resolveName(options))
+		preview(() => import('./components/iframe.vue'), resolvedOptions)
 		return
 	}
 	if (options.type === 'window') {
-		window.open(options.fileUrl, '_blank')
+		// noopener/noreferrer：新窗口无法通过 window.opener 反向控制当前页面
+		window.open(options.fileUrl, '_blank', 'noopener,noreferrer')
 		return
 	}
-	const extension = getFileExtension(options.fileName || options.fileUrl)
-	const resolvedOptions = resolveName(options)
+	const extension = getFileExtension(resolvedOptions.fileName)
 	if (isImage(extension)) {
 		preview(() => import('./components/image.vue'), resolvedOptions)
 	} else if (extension === 'mp4') {
@@ -129,7 +139,7 @@ export function createPreview(options: PreviewOptions): void {
 			type: 'warning'
 		})
 			.then(() => {
-				window.open(options.fileUrl, '_blank')
+				window.open(options.fileUrl, '_blank', 'noopener,noreferrer')
 			})
 			.catch(() => {
 				// 用户取消下载，无需处理

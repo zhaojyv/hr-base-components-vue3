@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElEmpty } from 'element-plus'
 import emptyImage from '../../assets/img/empty.png'
 
 defineOptions({ name: 'BaseEmpty' })

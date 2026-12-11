@@ -41,6 +41,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue'
+// 显式引入，避免依赖宿主全局注册 Element Plus 组件
+import { ElOption, ElSelect } from 'element-plus'
 import {
 	toOptionValue,
 	isShiftDisabled,
@@ -144,7 +146,8 @@ function handleValueUpdate(val: ShiftValue): void {
 	align-items: center;
 	justify-content: space-between;
 	&__time {
-		color: #8492a6;
+		// 次要文字色跟随主题变量，避免硬编码灰值在暗色/自定义主题下不可读
+		color: var(--el-text-color-secondary);
 		font-size: 12px;
 		margin-left: 12px;
 	}

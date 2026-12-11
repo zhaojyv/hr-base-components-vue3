@@ -10,7 +10,7 @@
 <template>
 	<div class="BaseCard">
 		<div
-			v-if="slots.action"
+			v-if="$slots.action"
 			class="cardAction"
 		>
 			<slot name="action"></slot>
@@ -20,16 +20,12 @@
 </template>
 
 <script setup lang="ts">
-import { useSlots } from 'vue'
-
 defineOptions({ name: 'BaseCard' })
-
-const slots = useSlots()
 </script>
 
 <style scoped lang="scss">
 .BaseCard {
-	background: #fff;
+	background: var(--el-bg-color);
 	margin-bottom: 10px;
 	padding: 18px;
 	&:last-child {

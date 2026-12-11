@@ -15,10 +15,10 @@
 		<!-- ElStatistic 的 value 仅声明 number|Dayjs；数值经 fmtStatValue 格式化（整数原样、小数两位、空值 "-"）后，
 		     通过官方 formatter 输出展示 -->
 		<ElStatistic
-			v-for="s in displayItems"
-			:key="s.field"
+			v-for="(s, index) in displayItems"
+			:key="`${s.field}-${index}`"
 			:value="0"
-			:formatter="() => s.value"
+			:formatter="getStatFormatter(index)"
 			:value-style="s.valueStyle"
 		>
 			<template #title>
@@ -37,6 +37,7 @@
 <script setup lang="ts">
 import { computed, ref, type CSSProperties, type PropType } from 'vue'
 import { ElMessage, ElStatistic } from 'element-plus'
+import { isResSuccess } from '../../utils'
 
 defineOptions({ name: 'BaseStatPanel' })
 
@@ -78,7 +79,7 @@ interface StatPanelResponse {
 
 /** 展示项（已格式化） */
 interface StatPanelDisplayItem {
-	/** 取数字段（用作渲染 key，避免同名 title 冲突） */
+	/** 取数字段（与 item 下标共同组成渲染 key，避免同 field 的统计项冲突） */
 	field: string
 	title: string
 	suffix?: string
@@ -120,9 +121,9 @@ const props = defineProps({
 	}
 })
 
-/** 正常/异常数值样式 */
-const normalStyle: CSSProperties = { color: '#303133', fontWeight: 700 }
-const dangerStyle: CSSProperties = { color: '#f56c6c', fontWeight: 700 }
+/** 正常/异常数值样式（颜色跟随 Element Plus 主题变量，避免硬编码色值与深色主题冲突） */
+const normalStyle: CSSProperties = { color: 'var(--el-text-color-primary)', fontWeight: 700 }
+const dangerStyle: CSSProperties = { color: 'var(--el-color-danger)', fontWeight: 700 }
 
 /** 解析颜色配置：函数异常时回退空串（由调用链继续取下一优先级），不中断渲染 */
 function resolveColor(config: StatColor | undefined, context: StatColorContext): string {
@@ -187,7 +188,8 @@ async function refresh(): Promise<void> {
 	try {
 		const res = await props.api(props.params)
 		if (requestId !== statsRequestId) return
-		if (res.status === 0) {
+		// 全仓统一成功口径：status === 0（见 src/utils isResSuccess）
+		if (isResSuccess(res)) {
 			statsData.value = res.data || {}
 		} else {
 			ElMessage.error(res.message || '统计数据加载失败')
@@ -198,5 +200,34 @@ async function refresh(): Promise<void> {
 	}
 }
 
+/**
+ * formatter 工厂：按统计项下标只创建一次，模板中不再内联新建函数
+ * ElStatistic 内部以 formatter 参与 displayValue 计算属性，函数内部读取 displayItems 时
+ * 会建立响应式依赖，数值变化仍能正常刷新；统计项数量变化时按下标复用即可
+ */
+const statFormatterCache = new Map<number, (value: number) => string | number>()
+
+function getStatFormatter(index: number): (value: number) => string | number {
+	let formatter = statFormatterCache.get(index)
+	if (!formatter) {
+		formatter = () => displayItems.value[index]?.value ?? '-'
+		statFormatterCache.set(index, formatter)
+	}
+	return formatter
+}
+
 defineExpose({ refresh })
 </script>
+
+<style scoped lang="scss">
+/* 统计面板：白底卡片 + 自动换行的统计项栅格，窄屏下按行折行不挤压 */
+.stat-panel {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+	align-items: flex-end;
+	padding: 16px;
+	background-color: var(--el-bg-color);
+	border-radius: 4px;
+}
+</style>

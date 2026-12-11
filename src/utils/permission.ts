@@ -31,10 +31,40 @@ function hasPermissionInNodes(
 	})
 }
 
+/** 权限树是否按系统分层（存在任一节点声明 systemCode 字段） */
+function hasSystemCodeField(menuList: PermissionNode[]): boolean {
+	return menuList.some((node) => {
+		if (node.systemCode !== undefined) return true
+		return node.children && node.children.length > 0 ? hasSystemCodeField(node.children) : false
+	})
+}
+
+/** 缺少 systemCode 字段的告警是否已输出（同一页面多实例不重复刷屏） */
+let warnedMissingSystemCode = false
+
+/**
+ * 解析实际生效的系统过滤条件
+ * 传入 systemCode 但树中没有任何节点声明 systemCode 时降级为不过滤并告警，
+ * 避免整棵树的按钮被静默隐藏（通常是宿主权限树结构未按系统分层）
+ * @param menuList 权限树
+ * @param systemCode 调用方传入的系统标识
+ * @returns 生效的 systemCode（undefined 表示不过滤）
+ */
+function resolveSystemCodeFilter(menuList: PermissionNode[], systemCode?: string): string | undefined {
+	if (systemCode === undefined) return undefined
+	if (hasSystemCodeField(menuList)) return systemCode
+	if (!warnedMissingSystemCode) {
+		warnedMissingSystemCode = true
+		console.warn('[hr-base-components-vue3] 权限树未提供 systemCode 字段，已忽略 systemCode 过滤条件')
+	}
+	return undefined
+}
+
 /**
  * 按原 BaseAuth 规则判定：type 1/3 任一满足，type 2 全部满足
  * @param menuList 权限树，缺省为空数组（权限未加载时直接判定为无权限，不抛错）
- * @param systemCode 当前系统标识（传入时限定只匹配本系统节点；不传则不区分系统）
+ * @param systemCode 当前系统标识（传入时限定只匹配本系统节点；不传则不区分系统；
+ *                   传入但树中无任何 systemCode 字段时降级为不过滤并告警）
  * @param options 权限标识列表 + 匹配模式 + 匹配字段
  */
 export function checkPermissionCodes(
@@ -44,7 +74,8 @@ export function checkPermissionCodes(
 ): boolean {
 	if (!options.codes || options.codes.length === 0) return false
 	const matchField = options.matchType === 'code' ? 'permissionCode' : 'permissionUrl'
-	const matched = (code: string) => hasPermissionInNodes(menuList, systemCode, code, matchField)
+	const effectiveSystemCode = resolveSystemCodeFilter(menuList, systemCode)
+	const matched = (code: string) => hasPermissionInNodes(menuList, effectiveSystemCode, code, matchField)
 	if (options.type == 1 || options.type == 3) return options.codes.some(matched)
 	if (options.type == 2) return options.codes.every(matched)
 	return false

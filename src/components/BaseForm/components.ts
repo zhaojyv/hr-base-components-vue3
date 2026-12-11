@@ -2,9 +2,9 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2023-12-01 09:23:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-11 09:30:00
+ * @LastEditTime : 2026-12-12 10:00:00
  * @FilePath     : /work-attendance-web/src/components/BaseForm/components.ts
- * @Description  : BaseForm 组件白名单（短名 + El 前缀别名）与 schema 类型定义
+ * @Description  : BaseForm 组件白名单（短名 + Element Plus 组件的 El 前缀别名）与 schema 类型定义
  *
  */
 import type { Component } from 'vue'
@@ -12,17 +12,9 @@ import {
 	ElAutocomplete as Autocomplete,
 	ElInput as Input,
 	ElInputNumber as InputNumber,
-	ElRadio as Radio,
 	ElRadioGroup as RadioGroup,
-	ElRadioButton as RadioButton,
-	ElCheckbox as Checkbox,
-	ElCheckboxButton as CheckboxButton,
 	ElCheckboxGroup as CheckboxGroup,
 	ElSwitch as Switch,
-	ElOption as Option,
-	ElOptionGroup as OptionGroup,
-	ElButton as Button,
-	ElButtonGroup as ButtonGroup,
 	ElDatePicker as DatePicker,
 	ElTimeSelect as TimeSelect,
 	ElTimePicker as TimePicker,
@@ -83,30 +75,16 @@ export interface EditSchemaItem {
 }
 
 /**
- * 组件白名单：schema 中的 component 字段按 key 命中。
- * 命中时渲染对应控件；未命中时 formItem 渲染为空（不兜底 el-input，且会触发 Vue 开发期告警）；
- * component 缺省（未配置）时才回落 el-input
+ * Element Plus 字段组件白名单：短名与 El 前缀别名（ElInput / ElDatePicker 等）共用同一实现。
+ * 只收录能独立作为表单项的组件——Radio / Checkbox / Option / Button 等需要父容器挂载的子项不在其中
  */
-const components: Record<string, Component> = {
+const elementComponents: Record<string, Component> = {
 	Autocomplete,
 	Input,
 	InputNumber,
-	Number: BaseInputNumber,
-	Money,
-	Radio,
 	RadioGroup,
-	RadioButton,
-	Checkbox,
-	CheckboxButton,
 	CheckboxGroup,
 	Switch,
-	Select,
-	SelectV2,
-	RemoteSelect,
-	Option,
-	OptionGroup,
-	Button,
-	ButtonGroup,
 	DatePicker,
 	TimeSelect,
 	TimePicker,
@@ -120,11 +98,26 @@ const components: Record<string, Component> = {
 	CheckTag
 }
 
-// El 前缀别名：外部项目 schema 直接写 ElInput / ElSelect / ElDatePicker 等，指向同一实现；
-// 已存在的键（如 ElTree 由短名 Tree 派生）不覆盖
-Object.keys(components).forEach((key) => {
+/** 组件库自有包装：命名与 Element Plus 无关，不生成 El 前缀别名 */
+const customComponents: Record<string, Component> = {
+	Number: BaseInputNumber,
+	Money,
+	Select,
+	SelectV2,
+	RemoteSelect
+}
+
+/**
+ * 组件白名单：schema 中的 component 字段按 key 命中。
+ * 命中时渲染对应控件；未命中时 formItem 渲染为空（不兜底 el-input，且会触发 Vue 开发期告警）；
+ * component 缺省（未配置）时才回落 el-input
+ */
+const components: Record<string, Component> = { ...elementComponents, ...customComponents }
+
+// El 前缀别名只为真实 Element Plus 字段组件生成；自有包装不生成（避免出现 ElSelect / ElRemoteSelect 等假别名）
+Object.keys(elementComponents).forEach((key) => {
 	const alias = `El${key}`
-	if (!components[alias]) components[alias] = components[key]
+	if (!components[alias]) components[alias] = elementComponents[key]
 })
 
 export default components

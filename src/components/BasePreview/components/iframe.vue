@@ -8,45 +8,55 @@
  *
 -->
 <template>
-	<el-dialog
-		v-model="dialogVisible"
-		title="预览"
-		append-to-body
-		destroy-on-close
-		width="90%"
+	<PreviewShell
+		:url="props.url"
 		@closed="handleClosed"
 	>
-		<div
-			v-if="fileUrl"
-			class="previewBody"
-		>
-			<iframe
-				:src="fileUrl"
-				class="previewIframe"
-				frameborder="0"
-			></iframe>
-		</div>
-		<BaseEmpty v-else />
-		<template #footer>
-			<el-button
-				type="primary"
-				@click="dialogVisible = false"
-			>
-				关闭
-			</el-button>
-		</template>
-	</el-dialog>
+		<!--
+			sandbox 说明：跨域预览页需要 allow-same-origin 才能保留自身登录态/存储；
+			但「同源地址 + allow-scripts + allow-same-origin」会让被嵌页获得宿主同源权限，因此同源时移除 allow-same-origin
+		-->
+		<iframe
+			:src="props.url"
+			:title="props.name || '文件预览'"
+			class="previewIframe"
+			:sandbox="sandboxTokens"
+			frameborder="0"
+		></iframe>
+	</PreviewShell>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import BaseEmpty from '../../BaseEmpty/index.vue'
+import { computed } from 'vue'
+import PreviewShell from './PreviewShell.vue'
 
 defineOptions({ name: 'IframePreview' })
+
+/** 是否与宿主同源：同源时不能同时给 allow-scripts 与 allow-same-origin，否则可越权访问父页面 */
+const isSameOrigin = computed<boolean>(() => {
+	if (typeof window === 'undefined') return false
+	try {
+		return new URL(props.url, window.location.origin).origin === window.location.origin
+	} catch {
+		return false
+	}
+})
+
+/** iframe sandbox 能力：同源去掉 allow-same-origin，跨域保留以兼容预览页自身登录态 */
+const sandboxTokens = computed<string>(() => {
+	const tokens = ['allow-scripts', 'allow-forms', 'allow-popups', 'allow-downloads']
+	if (!isSameOrigin.value) tokens.push('allow-same-origin')
+	return tokens.join(' ')
+})
 
 const props = defineProps({
 	/** 预览地址 */
 	url: {
+		type: String,
+		default: ''
+	},
+	/** 预览文件名（用于 iframe title 无障碍描述） */
+	name: {
 		type: String,
 		default: ''
 	}
@@ -57,37 +67,17 @@ const emit = defineEmits<{
 	closed: []
 }>()
 
-const dialogVisible = ref(false)
-const fileUrl = ref('')
-
-watch(
-	() => props.url,
-	(newVal) => {
-		if (!newVal) return
-		fileUrl.value = newVal
-		dialogVisible.value = true
-	},
-	{
-		immediate: true
-	}
-)
-
+/** 关闭后由外壳清空地址（卸载 iframe 连接），这里只上报给入口 */
 const handleClosed = (): void => {
-	// 先卸载 iframe 再通知入口，避免关闭后仍保持连接
-	fileUrl.value = ''
 	emit('closed')
 }
 </script>
 
 <style scoped lang="scss">
-.previewBody {
-	height: 70vh;
-	width: 100%;
-}
-
 .previewIframe {
 	width: 100%;
 	height: 100%;
 	border: 0;
+	display: block;
 }
 </style>

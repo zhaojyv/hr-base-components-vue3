@@ -34,6 +34,7 @@
 
 <script setup lang="ts">
 import { ref, watch, type PropType } from 'vue'
+import { ElOption, ElSelect } from 'element-plus'
 
 defineOptions({ name: 'BaseSelect', inheritAttrs: false })
 

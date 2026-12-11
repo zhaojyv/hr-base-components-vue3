@@ -22,6 +22,7 @@
 
 <script setup lang="ts">
 import { ref, watch, type PropType } from 'vue'
+import { ElInput } from 'element-plus'
 
 defineOptions({ name: 'BaseInputNumber', inheritAttrs: false })
 
@@ -55,13 +56,13 @@ const emit = defineEmits<{
 
 const currentData = ref<string | number>('')
 
-// v-model 同步
+// v-model 同步（标量值，无需 deep）
 watch(
 	() => props.modelValue,
 	(newVal) => {
 		currentData.value = newVal
 	},
-	{ immediate: true, deep: true }
+	{ immediate: true }
 )
 
 /** 数字格式化：过滤非法字符、限制小数位与 min/max 边界（输入实时钳制，与迁移前一致） */
@@ -72,6 +73,10 @@ function formatInput(event: string | number | null | undefined): string {
 	} else {
 		inputVal = String(inputVal)
 	}
+
+	// min < 0 时保留前导负号：负号只认首位，其余字符按原规则过滤
+	const allowNegative = props.min < 0
+	const negative = allowNegative && inputVal.trim().startsWith('-')
 
 	let num = String(inputVal).replace(/[^\d.]/g, '')
 	num = num.replace(/^0+(?!\.)/g, '0')
@@ -90,6 +95,9 @@ function formatInput(event: string | number | null | undefined): string {
 			num = list[0] + '.' + list[1].slice(0, props.precision)
 		}
 	}
+
+	// 数字存在时补回负号；只有负号时保留，便于继续输入（如先输 "-" 再输 "5"）
+	if (negative) num = num ? '-' + num : '-'
 
 	const numValue = parseFloat(num) || 0
 	if (numValue < props.min) {

@@ -69,6 +69,7 @@ import { computed, nextTick, ref, watch, type PropType } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getAdapter, resolveAdapters } from '../../config'
+import { isResSuccess } from '../../utils'
 import type { BaseAdapters } from '../../types/adapters'
 import {
 	markCompanyDisabled,
@@ -117,6 +118,11 @@ const selectedNames = ref('')
 const selectedCodes = ref<string[]>([])
 const treeRef = ref<TreeInstance>()
 
+/** 加载序号：并发加载时只接受最新一次请求的响应 */
+let loadSeq = 0
+/** 本次打开周期内是否已加载过数据（重复 focus 复用，避免重复请求） */
+const loadedInSession = ref(false)
+
 watch(filterText, (val) => {
 	treeRef.value && treeRef.value.filter(val)
 })
@@ -125,7 +131,13 @@ watch(filterText, (val) => {
 watch(
 	() => props.modelValue,
 	(val) => {
-		selectedCodes.value = Array.isArray(val) ? [...val] : []
+		const codes = Array.isArray(val) ? [...val] : []
+		selectedCodes.value = codes
+		if (!codes.length) {
+			// 父级重置为空：同步清空名称回显与勾选态，避免输入框残留上一次的文案
+			selectedNames.value = ''
+			treeRef.value && treeRef.value.setCheckedKeys([])
+		}
 	},
 	{ immediate: true }
 )
@@ -137,7 +149,10 @@ watch(
 function showTree(event: FocusEvent): void {
 	const target = event.target as HTMLElement | null
 	target && target.blur()
+	const alreadyOpen = dialogVisible.value
 	dialogVisible.value = true
+	// 同一打开周期内重复触发（如程序化 focus）：复用已加载数据，避免重复请求
+	if (alreadyOpen && loadedInSession.value) return
 	loadTreeData()
 }
 
@@ -150,24 +165,28 @@ function loadTreeData(): void {
 		loading.value = false
 		return
 	}
+	// 请求序号：只接受最新一次请求的结果，过期响应直接丢弃
+	const seq = ++loadSeq
 	loading.value = true
-	let request: Promise<unknown>
+	let request: unknown
 	try {
 		request = getCompanyTree()
 	} catch (error) {
-		// 适配器同步抛错（非 Promise 拒绝）：按现有失败分支复位，避免 loading 卡死
+		// 适配器同步抛错（非 Promise 拒绝）：按失败分支复位，避免 loading 卡死
 		console.error('[BaseCompanyTree] 组织架构加载失败', error)
 		ElMessage.error('组织架构加载失败')
 		treeData.value = []
 		expandedKeys.value = []
-		loading.value = false
+		if (seq === loadSeq) loading.value = false
 		return
 	}
-	request
+	// 适配器可能返回非 Promise：统一包一层，保留同步抛错分支
+	Promise.resolve(request)
 		.then((res) => {
+			if (seq !== loadSeq) return
 			const response = res as { status?: number; message?: string; data?: { orgTreeDtoList?: CompanyTreeNode[] } }
-			if (response.status !== 0) {
-				ElMessage.error(response.message)
+			if (!isResSuccess(response)) {
+				ElMessage.error((response && response.message) || '组织架构加载失败')
 				// 清空上次树数据，避免失败后弹窗仍展示旧组织树
 				treeData.value = []
 				return
@@ -175,7 +194,9 @@ function loadTreeData(): void {
 			const data = response.data || {}
 			treeData.value = markCompanyDisabled(data.orgTreeDtoList)
 			expandedKeys.value = getExpandedKeys(treeData.value)
+			loadedInSession.value = true
 			nextTick(() => {
+				if (seq !== loadSeq) return
 				const tree = treeRef.value
 				if (!tree) return
 				tree.setCheckedKeys(selectedCodes.value)
@@ -186,14 +207,16 @@ function loadTreeData(): void {
 				})
 			})
 		})
-		.catch(() => {
+		.catch((error) => {
+			if (seq !== loadSeq) return
+			console.error('[BaseCompanyTree] 组织架构加载失败', error)
 			ElMessage.error('组织架构加载失败')
 			// 与业务失败分支一致：清空旧树，避免基于过期数据勾选
 			treeData.value = []
 			expandedKeys.value = []
 		})
 		.finally(() => {
-			loading.value = false
+			if (seq === loadSeq) loading.value = false
 		})
 }
 
@@ -211,6 +234,8 @@ function filterNode(value: string, data: CompanyTreeNode): boolean {
 function handleClose(): void {
 	dialogVisible.value = false
 	filterText.value = ''
+	// 关闭后结束本次打开周期，下次打开重新拉取组织树
+	loadedInSession.value = false
 }
 
 /**
@@ -245,10 +270,11 @@ function clearTree(): void {
 	selectedNames.value = ''
 	filterText.value = ''
 	dialogVisible.value = false
+	loadedInSession.value = false
 	treeRef.value && treeRef.value.setCheckedKeys([])
 }
 
-// 对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用 clearTree）
+// 内部方法，非稳定 API：对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用 clearTree）
 defineExpose({
 	showTree,
 	loadTreeData,
@@ -271,10 +297,10 @@ defineExpose({
 .tree-wrapper {
 	max-height: 400px;
 	overflow-y: auto;
-	border: 1px solid #e4e7ed;
+	border: 1px solid var(--el-border-color-light);
 	border-radius: 4px;
 	padding: 10px;
-	background-color: #f9f9f9;
+	background-color: var(--el-fill-color-lighter);
 }
 .dialog-footer {
 	display: flex;

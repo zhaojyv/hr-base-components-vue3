@@ -86,7 +86,7 @@ const props = defineProps({
 
 const emit = defineEmits<{
 	'update:modelValue': [value: unknown]
-	/** 选中后额外抛出，携带选中项对象（多选为数组） */
+	/** 选中后额外抛出，携带选中项对象（多选为数组，单选未命中为 undefined） */
 	select: [value: unknown, selected: unknown]
 }>()
 
@@ -124,6 +124,7 @@ function handleUpdate(val: unknown): void {
 
 /**
  * 选中后额外抛出 'select' 事件
+ * 第二参数：多选为选中项数组（未命中为 []）；单选为选中项对象，未命中为 undefined（与 selectV2 / remoteSelect 一致）
  * @param event el-select change 事件抛出的新值
  */
 function selectChange(event: unknown): void {
@@ -132,6 +133,7 @@ function selectChange(event: unknown): void {
 			? (event as unknown[]).indexOf(element[props.valueName]) > -1
 			: element[props.valueName] === event
 	})
-	emit('select', currentData.value, props.multiple ? selected : selected.length > 0 ? selected[0] : [])
+	const selectedValue = props.multiple ? selected : selected.length > 0 ? selected[0] : undefined
+	emit('select', currentData.value, selectedValue)
 }
 </script>

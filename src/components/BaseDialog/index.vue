@@ -15,11 +15,13 @@
 		align-center
 		append-to-body
 		:model-value="modelValue"
+		:fullscreen="fullscreen"
 		:before-close="handleClose"
 		:close-on-click-modal="false"
 		:close-on-press-escape="false"
 		v-bind="bindAttrs"
 		@update:model-value="handleVisibleChange"
+		@closed="emit('closed')"
 	>
 		<template #header>
 			<div class="title">
@@ -32,7 +34,7 @@
 			<slot></slot>
 		</el-scrollbar>
 		<template
-			v-if="slots.footer || showClose || showConfirm"
+			v-if="hasFooter"
 			#footer
 		>
 			<slot
@@ -49,6 +51,7 @@
 				<el-button
 					v-if="showConfirm"
 					type="primary"
+					:loading="confirming"
 					@click="handleConfirm"
 				>
 					{{ confirmText }}
@@ -75,10 +78,10 @@ const props = defineProps({
 		type: String,
 		default: '弹窗'
 	},
-	/** 存量契约：当前不参与渲染，保留以兼容原使用方法 */
+	/** 是否全屏展示（透传给 el-dialog；默认不全屏） */
 	fullscreen: {
 		type: Boolean,
-		default: true
+		default: false
 	},
 	/** 存量契约：当前不参与渲染，内容区高度按窗口高度自适应 */
 	maxHeight: {
@@ -124,6 +127,8 @@ const props = defineProps({
 
 const emit = defineEmits<{
 	'update:modelValue': [visible: boolean]
+	/** 关闭动画结束（供命令式弹窗在退场后卸载实例） */
+	closed: []
 	confirm: []
 	close: []
 }>()
@@ -132,7 +137,6 @@ const emit = defineEmits<{
 const internalKeys = new Set<string>([
 	'modelValue',
 	'title',
-	'fullscreen',
 	'maxHeight',
 	'showClose',
 	'showConfirm',
@@ -148,6 +152,9 @@ const internalKeys = new Set<string>([
 
 const attrs = useAttrs()
 const slots = useSlots()
+
+/** 是否渲染底部区域：自定义 footer 插槽或任一默认按钮存在（模板与高度计算共用同一条件） */
+const hasFooter = computed(() => !!(slots.footer || props.showClose || props.showConfirm))
 
 /** 透传给 el-dialog 的属性：排除组件自身 props（如 width 等原生属性照常透传） */
 const bindAttrs = computed(() => {
@@ -168,9 +175,13 @@ function updateWindowHeight(): void {
 /** 弹窗内容区最大高度：窗口高度减去头部与底部占位；无窗口环境（SSR）回落 auto，最小 200px */
 const dialogHeight = computed(() => {
 	if (!windowHeight.value) return 'auto'
-	const height = windowHeight.value - 100 - 48 - (slots.footer ? 53 : 0)
+	// 底栏占位条件与 #footer 的渲染条件保持一致，避免有底栏时内容区被压缩
+	const height = windowHeight.value - 100 - 48 - (hasFooter.value ? 53 : 0)
 	return `${Math.max(height, 200)}px`
 })
+
+/** 确定按钮处理中：防重复点击 */
+const confirming = ref(false)
 
 onMounted(() => {
 	updateWindowHeight()
@@ -183,13 +194,17 @@ onBeforeUnmount(() => {
 
 /** 确认：交给调用方回调控制关闭；回调异常时保留弹窗并记录，避免误关与未处理拒绝 */
 async function handleConfirm(): Promise<void> {
+	// 处理中忽略重复点击：避免异步回调被并发触发（按钮同时展示 loading）
+	if (confirming.value) return
+	confirming.value = true
 	try {
 		await props.confirm?.(handleClose)
+		emit('confirm')
 	} catch (error) {
 		console.error('[BaseDialog] confirm 回调执行失败', error)
-		return
+	} finally {
+		confirming.value = false
 	}
-	emit('confirm')
 }
 
 /** 关闭：回写 v-model 并触发 close 回调 */
@@ -215,12 +230,17 @@ defineExpose({ dialogHeight })
 	.el-dialog__header {
 		background-color: var(--el-color-primary);
 		text-align: left;
+		/* 标题区改为 flex 布局，标题才能撑满剩余宽度并正确省略 */
+		display: flex;
+		align-items: center;
 		/* 右侧留出 48px 关闭按钮区域，避免长标题被遮挡 */
 		padding: 8px 48px 8px 10px;
 		line-height: 24px;
 		.title {
 			flex: 1;
-			color: #ffffff;
+			min-width: 0;
+			/* 主色标题栏上的白字（跟随主题白色令牌） */
+			color: var(--el-color-white);
 			font-weight: bold;
 		}
 	}
@@ -229,7 +249,7 @@ defineExpose({ dialogHeight })
 		.el-dialog__close,
 		&:hover .el-dialog__close,
 		&:focus .el-dialog__close {
-			color: #ffffff;
+			color: var(--el-color-white);
 		}
 	}
 	.el-dialog__body {

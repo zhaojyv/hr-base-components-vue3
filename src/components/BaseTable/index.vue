@@ -51,7 +51,7 @@
 			<!-- 列渲染统一交给 ColumnRender（多级表头 / 索引列 / render / formatter / 父组件具名插槽） -->
 			<ColumnRender
 				v-for="(item, index) in columnList"
-				:key="index + 'table'"
+				:key="item.prop || 'column-' + index"
 				:column="item"
 				:parent-slots="slots"
 				:empty-text="emptyText"
@@ -251,6 +251,8 @@ const columnList = ref<TableColumnConfig[]>([])
 let listSeq = 0
 /** 防抖包装后的取数函数：debounceWait > 0 时惰性创建 */
 let debouncedGetList: DebouncedListRequest | null = null
+/** 防抖窗口内是否有挂起调用：取消时用于复位 loading，避免加载态卡死 */
+let hasPendingDebounce = false
 
 /** 列设置入口显隐：无预设时按钮没有可选项，直接隐藏 */
 const showSettingEntry = computed(
@@ -282,6 +284,11 @@ watch(
 	() => {
 		debouncedGetList?.cancel()
 		debouncedGetList = null
+		// 被取消的防抖调用不会再进入取数流程，这里复位加载态
+		if (hasPendingDebounce) {
+			hasPendingDebounce = false
+			loading.value = false
+		}
 	}
 )
 
@@ -289,6 +296,7 @@ watch(
 onBeforeUnmount(() => {
 	debouncedGetList?.cancel()
 	debouncedGetList = null
+	hasPendingDebounce = false
 })
 
 /** 列表变化回写 v-model */
@@ -296,14 +304,24 @@ function emitList(): void {
 	emit('update:modelValue', list.value)
 }
 
-// data 仍是主要数据源：深度监听并立即同步（父组件传入数据与内部 getList 回写均生效）
+// data 仍是静态数据源：未传 api 时深度监听并立即同步
+// 传了 api 时列表由接口结果维护，父级 data 不得覆盖（否则请求结果会被顶层 data 冲掉）
 watch(
 	() => props.data,
 	(newVal) => {
+		if (props.api) return
 		list.value = newVal
 		emitList()
 	},
 	{ deep: true, immediate: true }
+)
+
+// 初始每页条数变化时同步运行时条数：刷新/重置仍会回归最新的 pageSize
+watch(
+	() => props.pageSize,
+	(val) => {
+		rows.value = val
+	}
 )
 
 // v-model 绑定页面的初始/外部列表同步（不回写，避免循环）
@@ -331,7 +349,13 @@ function getNestedValue(obj: unknown, path: string): unknown {
  */
 function fetchList(obj?: Record<string, unknown>): void {
 	const api = props.api
-	if (!api) return
+	if (!api) {
+		// 防抖窗口内 api 被移除：必须复位等待态，避免 loading 永久常驻
+		hasPendingDebounce = false
+		loading.value = false
+		return
+	}
+	hasPendingDebounce = false
 	const seq = ++listSeq
 	loading.value = true
 	let request: Promise<unknown>
@@ -377,6 +401,9 @@ function getList(obj?: Record<string, unknown>): void {
 	if (!props.api) return
 	if (props.debounceWait > 0) {
 		if (!debouncedGetList) debouncedGetList = debounce(fetchList, props.debounceWait)
+		// 防抖窗口内先给出加载反馈，实际请求仍由防抖收敛为最后一次调用
+		hasPendingDebounce = true
+		loading.value = true
 		debouncedGetList(obj)
 		return
 	}
@@ -416,7 +443,10 @@ function search(): void {
 function reset(obj?: Record<string, unknown>): void {
 	page.value = 1
 	rows.value = props.pageSize
-	list.value = []
+	// 静态表格（无 api）恢复 props.data，避免清空后没有回填来源
+	list.value = props.api ? [] : props.data
+	// 清空/恢复后立即回写 v-model：父级列表与内部展示保持一致
+	emitList()
 	getList(obj)
 }
 
@@ -434,11 +464,14 @@ function scrollToTop(): void {
 	if (wrap) wrap.scrollTop = 0
 }
 
-/** 勾选行：单选模式下清空其它行，只保留当前行（表头全选框已由样式隐藏） */
+/**
+ * 勾选行：单选模式下只取消其它行，仅保留当前行
+ * 不用 clearSelection()（会先清空全部，父级收到一次空 selection 的中间态）；
+ * toggleRowSelection 默认不派发 select 事件，不会递归触发本方法
+ */
 function handleSelect(selection: unknown[], row: Record<string, unknown>): void {
 	if (props.selectionMode === 'single' && selection.length > 0) {
-		tableRef.value?.clearSelection()
-		tableRef.value?.toggleRowSelection(row, true)
+		selection.filter((item) => item !== row).forEach((item) => tableRef.value?.toggleRowSelection(item, false))
 		emit('select', [row], row)
 		return
 	}
@@ -488,7 +521,7 @@ defineExpose({ refresh, getList, search, reset, getTable, scrollToTop })
 	/* 关闭行 hover：同时覆盖 CSS :hover 与 el-table 的 hover-row 类，斑马纹行保持原底色 */
 	:deep(.el-table.no-row-hover .el-table__body tr:hover > td.el-table__cell),
 	:deep(.el-table.no-row-hover .el-table__body tr.hover-row > td.el-table__cell) {
-		background-color: #ffffff !important;
+		background-color: var(--el-bg-color) !important;
 	}
 	:deep(.el-table.no-row-hover .el-table__body tr.el-table__row--striped:hover > td.el-table__cell),
 	:deep(.el-table.no-row-hover .el-table__body tr.hover-row.el-table__row--striped > td.el-table__cell) {

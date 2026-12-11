@@ -19,9 +19,10 @@
 		v-bind="$attrs"
 	>
 		<el-row v-if="!inline">
+			<!-- key 用 prop（renderList 已滤掉无 prop 项），避免下标 key 在增删表单项时复用错节点 -->
 			<template
-				v-for="(item, index) in schemaList"
-				:key="'baseForm' + index"
+				v-for="item in renderList"
+				:key="item.formItemProp.prop"
 			>
 				<el-col
 					v-if="!item.hidden"
@@ -56,8 +57,8 @@
 
 		<template v-else>
 			<template
-				v-for="(item, index) in schemaList"
-				:key="'baseForm' + index"
+				v-for="item in renderList"
+				:key="item.formItemProp.prop"
 			>
 				<formItem
 					v-if="!item.hidden"
@@ -88,10 +89,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, useSlots, watch, type PropType } from 'vue'
+import { computed, nextTick, reactive, ref, useSlots, watch, type PropType } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import formItem from './formItem.vue'
 import type { BaseFormData, BaseFormSchema, EditSchemaItem } from './components'
+import {
+	addSchemaToList,
+	editSchemaInList,
+	editSchemaListInList,
+	filterFieldItems,
+	hasBindValue,
+	pickExternalChanges,
+	removeSchemaFromList,
+	resolveInitialValue
+} from './utils'
 import { deepClone } from '../../utils'
 
 defineOptions({ name: 'BaseForm', inheritAttrs: false })
@@ -124,7 +135,7 @@ const props = defineProps({
 			xs: 24
 		})
 	},
-	/** 只读态：透传给表单项并追加 readonly 类名 */
+	/** 只读态：透传给表单项（仅 input 类控件生效）并追加 readonly 类名 */
 	readonly: {
 		type: Boolean,
 		default: false
@@ -144,7 +155,7 @@ const props = defineProps({
 		type: String,
 		default: '120px'
 	},
-	/** 行内模式下控件宽度（px），与示例项目 hr-performance-front 一致 */
+	/** 行内模式下控件宽度：数字按 px 处理，字符串（如 '50%'）原样使用 */
 	inlineWidth: {
 		type: [String, Number] as PropType<string | number>,
 		default: 200
@@ -175,6 +186,11 @@ const formRef = ref<FormInstance>()
 /** 表单内部数据源：schema 初始值 + 外部 value 合并 + 用户输入 */
 const formData = reactive<BaseFormData>({})
 const schemaList = ref<BaseFormSchema[]>([])
+/**
+ * 渲染列表：schemaList 保留完整项（add/edit/remove 仍按它定位），
+ * 渲染时才滤掉缺 formItemProp.prop 的项，避免 formData[undefined] 共享键
+ */
+const renderList = computed(() => filterFieldItems(schemaList.value))
 /** 默认栅格：仅当项级 col 与表单级 col 都缺省时兜底 */
 const defaultCol = { xs: 24 }
 
@@ -182,15 +198,10 @@ const defaultCol = { xs: 24 }
 const externalValue = computed<BaseFormData>(() => props.modelValue ?? props.form ?? {})
 
 /**
- * 绑定对象是否显式提供了该键的值
- * 0 / false / '' 都算「有值」，只有键缺失或值为 null/undefined 才回落到 schema 默认值
- * @param source 绑定对象
- * @param key 字段名
+ * 外部数据合并标记：合并窗口内 formData 的变化不回写绑定值，
+ * 否则「父级深拷贝回写 → 合并进 formData → 再次 emit」会自激成循环
  */
-function hasBindValue(source: BaseFormData, key: string): boolean {
-	if (!Object.prototype.hasOwnProperty.call(source, key)) return false
-	return source[key] !== null && source[key] !== undefined
-}
+let syncingFromExternal = false
 
 // schema 变化时同步表单项集合，并按优先级补齐缺失的初始值
 watch(
@@ -200,7 +211,7 @@ watch(
 			schemaList.value = []
 			return
 		}
-		// 拷贝后持有：removeSchema（splice）/ editSchema（下标赋值）会改动 schemaList，
+		// 拷贝后持有：removeSchema / editSchema 会改动 schemaList，
 		// 直接引用 props.schema 会反向改写父级数组
 		schemaList.value = [...newVal]
 		newVal.forEach((element) => {
@@ -209,10 +220,7 @@ watch(
 			// 已存在的键不覆盖，避免用户输入被 schema 重算冲掉
 			if (formData[prop] !== undefined) return
 			// 取值优先级：绑定对象中该键有值（0/false/'' 也算）> schema 默认值 > 空串
-			const value = hasBindValue(externalValue.value, prop)
-				? externalValue.value[prop]
-				: element.formItemProp?.value
-			formData[prop] = value !== null && value !== undefined ? value : ''
+			formData[prop] = resolveInitialValue(externalValue.value, element)
 		})
 	},
 	{ deep: true, immediate: true }
@@ -222,11 +230,13 @@ watch(
 watch(
 	externalValue,
 	(newVal) => {
-		if (!newVal || typeof newVal !== 'object') return
-		Object.keys(newVal).forEach((key) => {
-			if (formData[key] !== newVal[key]) {
-				formData[key] = newVal[key]
-			}
+		const changes = pickExternalChanges(formData, newVal)
+		if (!Object.keys(changes).length) return
+		syncingFromExternal = true
+		Object.assign(formData, changes)
+		// 等本轮 formData watch 冲刷完再解除，期间的内部变化不回写（打断 emit ↔ watch 循环）
+		nextTick(() => {
+			syncingFromExternal = false
 		})
 	},
 	{ deep: true }
@@ -235,10 +245,14 @@ watch(
 // 内部数据变化回写绑定值（modelValue / form 同时抛，调用方用哪个都能工作）
 watch(
 	formData,
-	(newVal) => {
-		emit('change', newVal)
-		emit('update:modelValue', newVal)
-		emit('update:form', newVal)
+	() => {
+		// 外部数据回灌引起的变化不回写，避免与父级深拷贝回写形成循环
+		if (syncingFromExternal) return
+		// 抛隔离副本：父级改动副本不会影响内部态（内部态仍由 schema + 用户输入驱动）
+		const snapshot = getFormData()
+		emit('change', snapshot)
+		emit('update:modelValue', snapshot)
+		emit('update:form', snapshot)
 	},
 	{ deep: true }
 )
@@ -332,28 +346,18 @@ function getFormData(): BaseFormData {
 }
 
 /**
- * 追加 schema 项，并按 formItemProp.value 初始化数据（schemaList 换新数组，不影响父级）
+ * 追加 schema 项，并初始化缺失的数据（schemaList 换新数组，不影响父级）
  * @param list 追加的 schema 项
  * @param position 插入位置：数字为下标，字符串为「插到该 prop 之后」；不传则追加到末尾
  */
 function addSchema(list: BaseFormSchema[] = [], position?: number | string): void {
 	if (!list || !list.length) return
-	list.forEach((element) => {
-		const prop = element.formItemProp && element.formItemProp.prop
-		if (!prop) return
-		formData[prop] = element.formItemProp?.value
+	const result = addSchemaToList(schemaList.value, list, position)
+	schemaList.value = result.list
+	// 只补缺失键：已录入（含显式 null/空串）的数据不被 schema 默认值覆盖
+	Object.keys(result.values).forEach((key) => {
+		if (formData[key] === undefined) formData[key] = result.values[key]
 	})
-	const next = [...schemaList.value]
-	if (typeof position === 'number' && position >= 0) {
-		next.splice(Math.min(position, next.length), 0, ...list)
-	} else if (typeof position === 'string' && position) {
-		const index = next.findIndex((el) => el.formItemProp?.prop === position)
-		// 找不到锚点 prop 时退化为追加，避免表单项被静默丢弃
-		next.splice(index > -1 ? index + 1 : next.length, 0, ...list)
-	} else {
-		next.push(...list)
-	}
-	schemaList.value = next
 }
 
 /**
@@ -363,54 +367,21 @@ function addSchema(list: BaseFormSchema[] = [], position?: number | string): voi
  */
 function editSchema(params: Partial<BaseFormSchema> = {}, key?: string): void {
 	if (!key || !params) return
-	schemaList.value.forEach((element, index) => {
-		if (element.formItemProp?.prop !== key) return
-		schemaList.value[index] = {
-			...element,
-			...params,
-			formItemProp: {
-				...(element.formItemProp || {}),
-				...(params.formItemProp || {})
-			},
-			componentProp: {
-				...(element.componentProp || {}),
-				...(params.componentProp || {})
-			}
-		}
-		if (params.formItemProp && params.formItemProp.value !== undefined) {
-			formData[key] = params.formItemProp.value
-		}
-	})
+	const result = editSchemaInList(schemaList.value, params, key)
+	schemaList.value = result.list
+	// 仅在命中项（且显式给出 formItemProp.value）时同步数据
+	Object.assign(formData, result.values)
 }
 
 /**
- * 批量版 editSchema：先 deepClone 再整体替换 schemaList
+ * 批量版 editSchema：先深拷贝再整体替换 schemaList
  * @param list 单项形如 { key, params }
  */
 function editSchemaList(list: EditSchemaItem[] = []): void {
 	if (!list || !list.length) return
-	const arr = deepClone(schemaList.value) as BaseFormSchema[]
-	arr.forEach((element, index) => {
-		const data = list.find((item) => item.key === element.formItemProp?.prop)
-		if (!data) return
-		const params = data.params || {}
-		arr[index] = {
-			...element,
-			...params,
-			formItemProp: {
-				...(element.formItemProp || {}),
-				...(params.formItemProp || {})
-			},
-			componentProp: {
-				...(element.componentProp || {}),
-				...(params.componentProp || {})
-			}
-		}
-		if (params.formItemProp && params.formItemProp.value !== undefined) {
-			formData[data.key] = params.formItemProp.value
-		}
-	})
-	schemaList.value = [...arr]
+	const result = editSchemaListInList(schemaList.value, list)
+	schemaList.value = result.list
+	Object.assign(formData, result.values)
 }
 
 /**
@@ -419,13 +390,9 @@ function editSchemaList(list: EditSchemaItem[] = []): void {
  */
 function removeSchema(keys: string | string[]): void {
 	if (!keys) return
-	const list = Array.isArray(keys) ? keys : [keys]
-	list.forEach((key) => {
-		const idx = schemaList.value.findIndex((el) => el.formItemProp?.prop === key)
-		if (idx > -1) {
-			schemaList.value.splice(idx, 1)
-		}
-	})
+	const next = removeSchemaFromList(schemaList.value, keys)
+	// 无匹配时保持原数组引用，避免无意义的列表重建
+	if (next.length !== schemaList.value.length) schemaList.value = next
 }
 
 // 公共契约：页面与 BaseTableSearch 通过 ref 调用的方法，名称与签名保持与 Vue2 版一致

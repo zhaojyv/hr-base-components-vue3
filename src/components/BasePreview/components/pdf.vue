@@ -8,31 +8,20 @@
  *
 -->
 <template>
-	<el-dialog
-		v-model="dialogVisible"
-		title="预览"
-		append-to-body
-		destroy-on-close
-		width="90%"
+	<PreviewShell
+		:url="props.url"
+		:loading="loading"
 		@closed="handleClosed"
 	>
 		<div
-			v-loading="loading"
-			element-loading-text="文件解析中"
-			class="previewBody"
-		>
-			<div
-				v-if="fileUrl"
-				ref="pdfRef"
-				class="previewContainer"
-			></div>
-			<BaseEmpty v-else />
-		</div>
-		<template #footer>
+			ref="pdfRef"
+			class="previewContainer"
+		></div>
+		<template #footer="{ close }">
 			<el-button
 				type="primary"
 				plain
-				@click="dialogVisible = false"
+				@click="close"
 			>
 				关闭
 			</el-button>
@@ -43,24 +32,17 @@
 				保存
 			</el-button>
 		</template>
-	</el-dialog>
+	</PreviewShell>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { markRaw, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { ElButton, ElMessage } from 'element-plus'
 import jsPreviewPdf from '@js-preview/pdf'
-import BaseEmpty from '../../BaseEmpty/index.vue'
+import PreviewShell from './PreviewShell.vue'
+import { runPreview, type JsPreviewCallbacks, type JsPreviewer } from '../utils'
 
 defineOptions({ name: 'PdfPreview' })
-
-/** 预览器能力（@js-preview/pdf 实例） */
-interface PdfPreviewer {
-	preview: (url: string) => void
-	save?: (name: string) => void
-	/** 释放 pdf.js worker / 文档资源（不同小版本可能存在差异，按可选处理） */
-	destroy?: () => void
-}
 
 const props = defineProps({
 	/** PDF 文件地址 */
@@ -80,12 +62,10 @@ const emit = defineEmits<{
 	closed: []
 }>()
 
-const dialogVisible = ref(false)
-const fileUrl = ref('')
 const loading = ref(false)
 /** 渲染容器（弹框内容随 destroy-on-close 重建，必须用 ref 而非固定 DOM id，保证多实例互不干扰） */
 const pdfRef = ref<HTMLElement | null>(null)
-const pdfPreviewer = ref<PdfPreviewer | null>(null)
+const pdfPreviewer = ref<JsPreviewer | null>(null)
 
 /**
  * PDF 预览初始化
@@ -94,7 +74,8 @@ const pdfPreviewer = ref<PdfPreviewer | null>(null)
 const init = (url: string): void => {
 	if (!pdfRef.value) return
 	loading.value = true
-	pdfPreviewer.value = jsPreviewPdf.init(pdfRef.value, {
+	const callbacks: JsPreviewCallbacks = {
+		// @js-preview/pdf 的解析失败只通过该回调抛出，preview() 不会 reject
 		onError: (error: unknown) => {
 			console.error('[BasePreview] PDF 解析失败', error)
 			loading.value = false
@@ -103,16 +84,17 @@ const init = (url: string): void => {
 		onRendered: (): void => {
 			loading.value = false
 		}
-	})
-	pdfPreviewer.value.preview(url)
+	}
+	const previewer = jsPreviewPdf.init(pdfRef.value, callbacks) as JsPreviewer
+	pdfPreviewer.value = markRaw(previewer)
+	// 解析结果由上面两个回调通知（preview 不返回 Promise），runPreview 只负责兜住可能的 rejection
+	runPreview(previewer, url, { errorMessage: 'PDF 文件解析失败' })
 }
 
 watch(
 	() => props.url,
 	async (newVal) => {
 		if (!newVal) return
-		fileUrl.value = newVal
-		dialogVisible.value = true
 		// 弹框内容渲染完成后容器才存在，需等一次 DOM 更新再初始化
 		await nextTick()
 		init(newVal)
@@ -123,12 +105,12 @@ watch(
 )
 
 const handleSave = (): void => {
-	pdfPreviewer.value?.save?.(props.name)
+	pdfPreviewer.value?.save(props.name)
 }
 
 /** 释放预览器实例：入口直接卸载（render(null)）时 @closed 不会触发，必须在此兜底 */
 const destroyPreviewer = (): void => {
-	pdfPreviewer.value?.destroy?.()
+	pdfPreviewer.value?.destroy()
 	pdfPreviewer.value = null
 }
 
@@ -136,18 +118,12 @@ onBeforeUnmount(destroyPreviewer)
 
 const handleClosed = (): void => {
 	destroyPreviewer()
-	fileUrl.value = ''
+	loading.value = false
 	emit('closed')
 }
 </script>
 
 <style scoped lang="scss">
-.previewBody {
-	height: 70vh;
-	width: 100%;
-	overflow: auto;
-}
-
 .previewContainer {
 	width: 100%;
 	height: 100%;

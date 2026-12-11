@@ -147,10 +147,10 @@ function search(query: string): void {
 
 function handleSearch(query: string): void {
 	const keyword = query.trim()
-	// 关键字清空：复位结果与加载态（递增序号丢弃在途响应），避免下拉残留上次查询
+	// 关键字清空：复位加载态并丢弃在途响应；选项恢复为初始回显（不清空，避免编辑态文案丢失）
 	if (!keyword) {
 		searchSeq++
-		options.value = []
+		options.value = [...(props.options || [])]
 		loading.value = false
 		return
 	}

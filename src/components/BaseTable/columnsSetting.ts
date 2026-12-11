@@ -26,7 +26,7 @@ export interface SettingGroup {
 
 /** 取子列（列配置字段动态，统一用 children 传递多级表头） */
 function getChildren(column: TableColumnConfig): TableColumnConfig[] | undefined {
-	const children = column.children as TableColumnConfig[] | undefined
+	const children = column.children
 	return children && children.length ? children : undefined
 }
 
@@ -103,16 +103,64 @@ function sameColumnProps(cached: TableColumnConfig[], columns: TableColumnConfig
 }
 
 /**
- * 读取列设置缓存
- * @param storageKey 调用方传入的 localStorage 键；为空表示不持久化
+ * 收集缓存中的显隐标记：只接受「prop 为非空字符串 + hidden 为布尔」的项
+ * 其余键 / 类型（字符串 "true"、数字、null 等）一律忽略
  */
-export function readColumnCache(storageKey: string): TableColumnConfig[] | null {
+function collectCachedHidden(parsed: unknown): Map<string, boolean> {
+	const hidden = new Map<string, boolean>()
+	const walk = (list: unknown): void => {
+		if (!Array.isArray(list)) return
+		list.forEach((entry) => {
+			if (!entry || typeof entry !== 'object') return
+			const item = entry as Record<string, unknown>
+			if (Array.isArray(item.children)) walk(item.children)
+			if (typeof item.prop === 'string' && item.prop && typeof item.hidden === 'boolean') {
+				hidden.set(item.prop, item.hidden)
+			}
+		})
+	}
+	walk(parsed)
+	return hidden
+}
+
+/**
+ * 白名单净化缓存：只保留与当前列 prop 集合匹配的显隐项
+ * 外部写入的脏数据（未知列、错误类型、被篡改的字段）全部丢弃，最坏情况只是回落预设，不影响渲染
+ * @param parsed 缓存解析结果（未知结构）
+ * @param columns 当前列配置
+ */
+export function sanitizeColumnCache(parsed: unknown, columns: TableColumnConfig[]): TableColumnConfig[] | null {
+	const cachedHidden = collectCachedHidden(parsed)
+	if (!cachedHidden.size) return null
+	let matched = false
+	// 保留当前列树结构（多级表头不能拍平），只把缓存中的 hidden 标记合并到匹配的叶子列
+	const applyHidden = (list: TableColumnConfig[]): TableColumnConfig[] =>
+		list.map((item) => {
+			const children = item.children as TableColumnConfig[] | undefined
+			if (children && children.length) {
+				return { ...item, children: applyHidden(children) }
+			}
+			if (item.prop && cachedHidden.has(item.prop)) {
+				matched = true
+				return { ...item, hidden: cachedHidden.get(item.prop) === true }
+			}
+			return { ...item }
+		})
+	const sanitized = applyHidden(columns)
+	return matched ? sanitized : null
+}
+
+/**
+ * 读取列设置缓存（已按当前列白名单净化）
+ * @param storageKey 调用方传入的 localStorage 键；为空表示不持久化
+ * @param columns 当前列配置：用于过滤掉已不存在的列与脏数据
+ */
+export function readColumnCache(storageKey: string, columns: TableColumnConfig[]): TableColumnConfig[] | null {
 	if (!storageKey || typeof localStorage === 'undefined') return null
 	try {
 		const raw = localStorage.getItem(storageKey)
 		if (!raw) return null
-		const parsed: unknown = JSON.parse(raw)
-		return Array.isArray(parsed) ? (parsed as TableColumnConfig[]) : null
+		return sanitizeColumnCache(JSON.parse(raw), columns)
 	} catch (error) {
 		// 缓存被外部写坏时按无缓存处理，不能因缓存异常导致表格整体渲染失败
 		console.warn('[BaseTable] 列设置缓存解析失败', error)
@@ -152,7 +200,7 @@ export function resolveColumns(
 	if (!showColumnsSetting) return deepClone(columns)
 	const visible = setting?.default?.length ? setting.default : collectColumnProps(columns)
 	const locked = setting?.simple?.length ? setting.simple : setting?.default?.length ? setting.default : []
-	const cached = readColumnCache(storageKey)
+	const cached = readColumnCache(storageKey, columns)
 	// 缓存命中时只取显隐标记，列定义仍用当前配置：JSON 缓存不带 render / formatter 等函数
 	if (cached && sameColumnProps(cached, columns)) {
 		return applyVisibility(deepClone(columns), collectHiddenProps(cached), locked)

@@ -8,30 +8,19 @@
  *
 -->
 <template>
-	<el-dialog
-		v-model="dialogVisible"
-		title="预览"
-		append-to-body
-		destroy-on-close
-		width="90%"
+	<PreviewShell
+		:url="props.url"
+		:loading="loading"
 		@closed="handleClosed"
 	>
 		<div
-			v-loading="loading"
-			element-loading-text="文件解析中"
-			class="previewBody"
-		>
-			<div
-				v-if="fileUrl"
-				ref="excelRef"
-				class="previewContainer"
-			></div>
-			<BaseEmpty v-else />
-		</div>
-		<template #footer>
+			ref="excelRef"
+			class="previewContainer"
+		></div>
+		<template #footer="{ close }">
 			<el-button
 				type="primary"
-				@click="dialogVisible = false"
+				@click="close"
 			>
 				关闭
 			</el-button>
@@ -42,24 +31,18 @@
 				保存
 			</el-button>
 		</template>
-	</el-dialog>
+	</PreviewShell>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElButton } from 'element-plus'
 import jsPreviewExcel from '@js-preview/excel'
 import '@js-preview/excel/lib/index.css'
-import BaseEmpty from '../../BaseEmpty/index.vue'
+import PreviewShell from './PreviewShell.vue'
+import { runPreview, type JsPreviewer } from '../utils'
 
 defineOptions({ name: 'ExcelPreview' })
-
-/** 预览器能力（@js-preview/excel 实例） */
-interface ExcelPreviewer {
-	preview: (url: string) => Promise<void>
-	save?: (name: string) => void
-	destroy: () => void
-}
 
 const props = defineProps({
 	/** xlsx 文件地址 */
@@ -79,12 +62,10 @@ const emit = defineEmits<{
 	closed: []
 }>()
 
-const dialogVisible = ref(false)
-const fileUrl = ref('')
 const loading = ref(false)
 /** 渲染容器：用 ref 代替固定 DOM id，保证多实例互不干扰 */
 const excelRef = ref<HTMLElement | null>(null)
-let excelPreviewer: ExcelPreviewer | null = null
+let excelPreviewer: JsPreviewer | null = null
 
 /**
  * Excel 预览
@@ -93,25 +74,21 @@ let excelPreviewer: ExcelPreviewer | null = null
 const init = (url: string): void => {
 	if (!excelRef.value) return
 	loading.value = true
-	excelPreviewer = jsPreviewExcel.init(excelRef.value) as ExcelPreviewer
-	excelPreviewer
-		.preview(url)
-		.then(() => {
+	const previewer = jsPreviewExcel.init(excelRef.value) as JsPreviewer
+	excelPreviewer = previewer
+	// preview 返回 Promise：失败有提示，成功/失败都复位 loading，避免遮罩卡死或出现未捕获拒绝
+	runPreview(previewer, url, {
+		errorMessage: 'Excel 文件解析失败',
+		onSettled: () => {
 			loading.value = false
-		})
-		.catch((error: unknown) => {
-			console.error('[BasePreview] Excel 解析失败', error)
-			loading.value = false
-			ElMessage.error('Excel 文件解析失败')
-		})
+		}
+	})
 }
 
 watch(
 	() => props.url,
 	async (newVal) => {
 		if (!newVal) return
-		fileUrl.value = newVal
-		dialogVisible.value = true
 		// 弹框内容渲染完成后容器才存在，需等一次 DOM 更新再初始化
 		await nextTick()
 		init(newVal)
@@ -122,30 +99,25 @@ watch(
 )
 
 const handleSave = (): void => {
-	excelPreviewer?.save?.(props.name)
+	excelPreviewer?.save(props.name)
+}
+
+/** 释放预览器：关闭与入口直接卸载（render(null)）两条路径都要走到 */
+const destroyPreviewer = (): void => {
+	excelPreviewer?.destroy()
+	excelPreviewer = null
 }
 
 const handleClosed = (): void => {
-	excelPreviewer?.destroy()
-	excelPreviewer = null
-	fileUrl.value = ''
+	destroyPreviewer()
+	loading.value = false
 	emit('closed')
 }
 
-// 入口重复预览时会直接卸载组件（render(null)），此时 @closed 不触发，需在此释放预览器
-onBeforeUnmount(() => {
-	excelPreviewer?.destroy()
-	excelPreviewer = null
-})
+onBeforeUnmount(destroyPreviewer)
 </script>
 
 <style scoped lang="scss">
-.previewBody {
-	height: 70vh;
-	width: 100%;
-	overflow: auto;
-}
-
 .previewContainer {
 	width: 100%;
 	height: 100%;

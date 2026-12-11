@@ -54,6 +54,24 @@ type HeaderRenderer = (ctx: HeaderRenderContext) => unknown
 /** formatter 保持 Element Plus 标准签名，参数原样透传 */
 type ColumnFormatter = (...args: unknown[]) => unknown
 
+/**
+ * 组件内部字段：只参与渲染逻辑，透传前必须全部删除，
+ * 避免 el-table-column 收到未知 prop（Element Plus 会告警且语义混淆）
+ */
+const INTERNAL_COLUMN_KEYS = [
+	'slot',
+	'render',
+	'headerRender',
+	'formatter',
+	'hidden',
+	'disabled',
+	'noSetColumn',
+	'required',
+	'warningKey',
+	'warningMsgKey',
+	'children'
+] as const
+
 /** renderColumn 的渲染上下文（由组件 props 归一而来） */
 interface RenderOptions {
 	parentSlots: Slots
@@ -85,6 +103,14 @@ function formatCellDisplay(value: unknown, emptyText: string): unknown {
 	return isCellEmpty(value) ? emptyText : value
 }
 
+/** 生成透传给 el-table-column 的属性：剔除全部内部字段（含调用方自定义的 childrenKey） */
+function toColumnProps(column: TableColumnConfig, childrenKey: string): Record<string, unknown> {
+	const columnProps: Record<string, unknown> = { ...column }
+	INTERNAL_COLUMN_KEYS.forEach((key) => delete columnProps[key])
+	delete columnProps[childrenKey]
+	return columnProps
+}
+
 /** 必填列表头：红色星号 + 标题 */
 function renderRequiredHeader(column: TableColumnConfig): VNode {
 	return h('div', { class: 'base-table-required' }, [
@@ -99,9 +125,9 @@ function renderRequiredHeader(column: TableColumnConfig): VNode {
  * 为对象时取 warningMsgKey（默认 msg）字段，不依赖具体业务数据结构
  */
 function getWarningMessages(row: Record<string, unknown>, column: TableColumnConfig): string[] {
-	const warningKey = column.warningKey as string | undefined
+	const warningKey = column.warningKey
 	if (!warningKey) return []
-	const msgKey = (column.warningMsgKey as string | undefined) || 'msg'
+	const msgKey = column.warningMsgKey || 'msg'
 	const raw = getCellValue(row, warningKey)
 	const items = Array.isArray(raw) ? raw : raw ? [raw] : []
 	return items.reduce<string[]>((messages, item) => {
@@ -137,9 +163,9 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 
 	if (column.hidden) return null
 
-	// 特殊类型列（多选 / 展开），直接透传
+	// 特殊类型列（多选 / 展开），直接透传（内部字段同样剔除）
 	if (column.type === 'selection' || column.type === 'expand') {
-		return h(Column, { ...column })
+		return h(Column, toColumnProps(column, childrenKey))
 	}
 
 	// 索引列：序号跨页连续，宽度缺省 70，默认居中
@@ -148,7 +174,7 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 		return h(
 			Column,
 			{
-				...column,
+				...toColumnProps(column, childrenKey),
 				width: indexWidth,
 				minWidth: indexWidth,
 				align: column.align || 'center',
@@ -161,21 +187,15 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 		)
 	}
 
-	// 清理内部字段，避免透传给 el-table-column
-	const colProps: Record<string, unknown> = { ...column }
-	const renderFn = column.render as CellRenderer | undefined
-	const headerRenderFn = column.headerRender as HeaderRenderer | undefined
-	const formatterFn = column.formatter as ColumnFormatter | undefined
-	delete colProps.slot
-	delete colProps.render
-	delete colProps.headerRender
-	delete colProps.formatter
+	// 内部渲染函数先取出，属性透传时统一删除内部字段
+	const renderFn: CellRenderer | undefined = column.render
+	const headerRenderFn: HeaderRenderer | undefined = column.headerRender
+	const formatterFn: ColumnFormatter | undefined = column.formatter
+	const colProps = toColumnProps(column, childrenKey)
 
 	// 多级表头：子列递归渲染为 el-table-column 节点（Element Plus 按组件名收集子列，不能包一层自定义组件）
 	const childColumns = column[childrenKey || 'children'] as TableColumnConfig[] | undefined
 	if (childColumns && childColumns.length) {
-		// children 数组仅用于递归，不作为属性透传
-		delete colProps[childrenKey || 'children']
 		const groupSlots: Record<string, unknown> = {
 			default: () =>
 				childColumns

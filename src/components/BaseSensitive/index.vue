@@ -29,6 +29,7 @@
 import { computed, ref, watch, type PropType } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getAdapter, resolveAdapters } from '../../config'
+import { isResSuccess } from '../../utils'
 import type { BaseAdapters } from '../../types/adapters'
 import browseOffIcon from '../../assets/img/browseOff.png'
 import browseIcon from '../../assets/img/browse.png'
@@ -78,10 +79,15 @@ const detailShow = ref(false)
 const detailData = ref<unknown>(null)
 /** 明文是否已拉取（含空字符串，避免重复请求） */
 const detailLoaded = ref(false)
+/** 拉取明文时的脱敏值快照：行复用（sensitiveData 未变化但组件实例被复用到另一行）时用于校验明文归属 */
+const detailSnapshot = ref('')
 
-/** 显示文本：明文优先，groupFour 时按 4 位分组 */
+/** 是否允许展示明文：已拉取且快照与当前脱敏值一致 */
+const canShowDetail = computed<boolean>(() => detailShow.value && detailSnapshot.value === props.sensitiveData)
+
+/** 显示文本：明文优先（快照一致时），groupFour 时按 4 位分组 */
 const displayText = computed<string>(() => {
-	const value = detailShow.value ? detailData.value : props.sensitiveData
+	const value = canShowDetail.value ? detailData.value : props.sensitiveData
 	if (value === null || value === undefined || value === '') return ''
 	const text = String(value)
 	return props.groupFour ? text.replace(/(.{4})/g, '$1 ').trim() : text
@@ -99,9 +105,70 @@ watch(
 		detailData.value = null
 		detailShow.value = false
 		detailLoaded.value = false
+		detailSnapshot.value = ''
 		loading.value = false
 	}
 )
+
+/**
+ * 提交明文：序号仍有效时记录脱敏值快照并切换到明文态
+ * @param data 明文数据
+ * @param requestSeq 本次请求序号
+ */
+function commitDetail(data: unknown, requestSeq: number): void {
+	if (requestSeq !== detailRequestSeq) return
+	// 明文为空/缺失时保持脱敏展示，避免把脱敏文案替换成空白且无任何提示
+	if (data === null || data === undefined || data === '') {
+		ElMessage.warning('未获取到明文数据')
+		return
+	}
+	detailData.value = data
+	detailSnapshot.value = props.sensitiveData
+	detailShow.value = true
+	detailLoaded.value = true
+}
+
+/**
+ * 分支一：按加密串走通用解密接口
+ * @param requestSeq 本次请求序号
+ */
+async function fetchByEncryption(requestSeq: number): Promise<void> {
+	const getDecryContent = getAdapter(adapters.value, 'getDecryContent', 'BaseSensitive')
+	if (!getDecryContent) return
+	const res = (await getDecryContent({ content: props.encryption })) as { data?: unknown }
+	commitDetail(res.data, requestSeq)
+}
+
+/**
+ * 分支二：业务自定义取数（如按手机号查身份证、按工号查手机号）
+ * @param requestSeq 本次请求序号
+ */
+async function fetchByDetailFn(requestSeq: number): Promise<void> {
+	const detailFn = props.detailFn
+	if (!detailFn) return
+	const data = await detailFn()
+	commitDetail(data, requestSeq)
+}
+
+/**
+ * 分支三：按 params 调敏感信息接口
+ * @param requestSeq 本次请求序号
+ */
+async function fetchByParams(requestSeq: number): Promise<void> {
+	const getSensitiveFields = getAdapter(adapters.value, 'getSensitiveFields', 'BaseSensitive')
+	if (!getSensitiveFields) return
+	const res = (await getSensitiveFields(props.params)) as {
+		status?: number
+		message?: string
+		data?: unknown
+	}
+	// 与 utils.isResSuccess 口径一致：status === 0 为成功
+	if (!isResSuccess(res)) {
+		ElMessage.error(res?.message || '操作失败')
+		return
+	}
+	commitDetail(res.data, requestSeq)
+}
 
 /**
  * 切换敏感信息显示/隐藏
@@ -117,41 +184,12 @@ async function onDetail(): Promise<void> {
 	const requestSeq = ++detailRequestSeq
 	loading.value = true
 	try {
-		// 如果有加密内容，直接调取通用解密接口
 		if (props.encryption) {
-			const getDecryContent = getAdapter(adapters.value, 'getDecryContent', 'BaseSensitive')
-			if (!getDecryContent) return
-			const res = (await getDecryContent({ content: props.encryption })) as { data?: unknown }
-			if (requestSeq !== detailRequestSeq) return
-			detailData.value = res.data
-			detailShow.value = true
-			detailLoaded.value = true
-			return
-		}
-		// 业务自定义取数（如按手机号查身份证、按工号查手机号）
-		if (props.detailFn) {
-			const data = await props.detailFn()
-			if (requestSeq !== detailRequestSeq) return
-			detailData.value = data
-			detailShow.value = true
-			detailLoaded.value = true
-			return
-		}
-		// 通过 params 调取敏感信息接口
-		const getSensitiveFields = getAdapter(adapters.value, 'getSensitiveFields', 'BaseSensitive')
-		if (!getSensitiveFields) return
-		const res = (await getSensitiveFields(props.params)) as {
-			status?: number
-			message?: string
-			data?: unknown
-		}
-		if (requestSeq !== detailRequestSeq) return
-		if (res.status === 0) {
-			detailData.value = res.data
-			detailShow.value = true
-			detailLoaded.value = true
+			await fetchByEncryption(requestSeq)
+		} else if (props.detailFn) {
+			await fetchByDetailFn(requestSeq)
 		} else {
-			ElMessage.error(res.message || '操作失败')
+			await fetchByParams(requestSeq)
 		}
 	} catch (error) {
 		if (requestSeq === detailRequestSeq) {

@@ -140,7 +140,8 @@ function downloadFile(data: BlobLike | null | undefined, filename: string): bool
 		document.body.appendChild(a)
 		a.click()
 		document.body.removeChild(a)
-		URL.revokeObjectURL(url)
+		// 立即释放可能导致部分浏览器下载中断，延迟到本次任务结束后再回收
+		setTimeout(() => URL.revokeObjectURL(url), 0)
 		return true
 	} catch (error) {
 		console.error('文件下载失败:', error)

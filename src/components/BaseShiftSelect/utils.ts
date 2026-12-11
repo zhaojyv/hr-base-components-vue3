@@ -5,6 +5,8 @@
  * 班次打卡时间拼接、禁选判定、展示文案、外部选中值归一。
  */
 
+import dayjs from 'dayjs'
+
 /** 班次 id：接口可能返回数字或字符串 */
 export type ShiftId = string | number | undefined | null
 /** 对外选中值：单选为 id，多选为 id 数组 */
@@ -66,18 +68,46 @@ export function isShiftDisabled(item: ShiftOption, disabledList: DisabledShift[]
 	})
 }
 
+/**
+ * 判断一段打卡时间是否跨天（与 BaseShiftTimeCell / BaseTimeRecordCell 口径一致）
+ * 结束日期晚于开始日期，或结束时间不晚于开始时间（纯 HH:mm、HH:mm:ss 串按字符串比较）即视为跨天
+ * @param startTime 开始时间
+ * @param endTime 结束时间
+ */
+function isCrossDay(startTime: string, endTime: string): boolean {
+	if (!startTime || !endTime) return false
+	const start = dayjs(startTime)
+	const end = dayjs(endTime)
+	// 完整日期时间串：按日期比较
+	if (start.isValid() && end.isValid() && !start.isSame(end, 'day')) return true
+	// 纯时间串（或同一天）：结束不晚于开始即跨零点
+	return endTime <= startTime
+}
+
+/**
+ * 拼接单段打卡时间，跨天时在结束时间前追加「次日」标记
+ * @param startTime 开始时间
+ * @param endTime 结束时间
+ */
+/** 展示时间：完整日期时间串收敛为 HH:mm，纯时间串原样 */
+function toClock(value: string): string {
+	const parsed = dayjs(value)
+	return parsed.isValid() ? parsed.format('HH:mm') : value
+}
+
+function formatTimeRange(startTime: string, endTime: string): string {
+	const start = toClock(startTime)
+	const end = toClock(endTime)
+	const endText = isCrossDay(startTime, endTime) ? `次日 ${end}` : end
+	return `${start}-${endText}`
+}
+
 /** 拼接班次打卡时间；无打卡时间（如「休息」）返回空串 */
 export function formatShiftTime(item: ShiftOption | null | undefined): string {
 	if (!item || !item.firstScheduleStartTime) return ''
-	let text = `${item.firstScheduleStartTime}-${item.firstScheduleEndTime || ''}`
+	let text = formatTimeRange(item.firstScheduleStartTime, item.firstScheduleEndTime || '')
 	if (item.secondScheduleStartTime) {
-		text += ` ${item.secondScheduleStartTime}-${item.secondScheduleEndTime || ''}`
+		text += ` ${formatTimeRange(item.secondScheduleStartTime, item.secondScheduleEndTime || '')}`
 	}
 	return text
-}
-
-/** 选项/选中值展示文案：班次名称/打卡时间（沿用旧班次组件口径） */
-export function formatShiftLabel(item: ShiftOption): string {
-	const time = formatShiftTime(item)
-	return time ? `${item.scheduleName}/${time}` : String(item.scheduleName ?? '')
 }

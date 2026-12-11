@@ -17,13 +17,14 @@ defineOptions({ name: 'BaseTip' })
 <style scoped lang="scss">
 .BaseTip {
 	padding: 10px 16px;
-	background-color: #ffffff;
+	background-color: var(--el-bg-color);
 	margin-bottom: 10px;
 	font-weight: bolder;
 	line-height: 20px;
 	display: flex;
 	align-items: center;
-	span {
+	/* 插槽内容由父级编译，scoped 下必须用 :slotted 才能命中 */
+	:slotted(span) {
 		font-weight: bolder;
 	}
 }

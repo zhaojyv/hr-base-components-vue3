@@ -64,9 +64,12 @@ const show = computed(() =>
 		margin-right: 0;
 	}
 }
-.el-button + .authBtn {
-	margin-left: 10px;
-}
+</style>
+
+<style lang="scss">
+/* 相邻按钮间距依赖 DOM 兄弟关系，而 slot 内容不带本组件的 scope id：
+   放在 scoped 中会因选择器命中不到兄弟节点而失效，故单独使用非 scoped 样式（选择器均限定 .authBtn，不会外溢） */
+.el-button + .authBtn,
 .authBtn + .el-button {
 	margin-left: 10px;
 }

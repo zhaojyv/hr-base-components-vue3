@@ -83,6 +83,16 @@ const emit = defineEmits<{
 const loading = ref(false)
 const options = ref<EmployeeOption[]>([])
 const currentData = ref<string[]>([])
+/**
+ * 选项缓存：展示值（姓名-工号）→ 员工信息
+ * 选中回传与 v-model 回显都从这里反查，不拆分展示值，员工姓名含 "-" 也不会错位
+ */
+const selectedMap = new Map<string, { staffCode: string; staffName: string }>()
+
+/** 展示值 / 选项值统一为「姓名-工号」 */
+function toOptionValue(item: { staffCode: string; staffName: string }): string {
+	return `${item.staffName}-${item.staffCode}`
+}
 
 // 初始化防抖函数，避免每次调用重新创建
 const debouncedSearch = debounce((query: string) => handleSearch(query), 300)
@@ -94,18 +104,24 @@ onBeforeUnmount(() => {
 	debouncedSearch.cancel()
 })
 
-// v-model 同步
+// v-model 同步：回显同样走缓存反查，缓存未命中（父级传入历史数据）时按展示值补齐并写入缓存
 watch(
 	() => props.modelValue,
 	(val) => {
-		const list = Array.isArray(val) ? (val as EmployeeOption[]) : []
+		const list = Array.isArray(val) ? (val as Array<{ staffCode: string; staffName: string }>) : []
 		if (list.length) {
 			nextTick(() => {
-				currentData.value = list.map((item) => item.staffName + '-' + item.staffCode)
+				currentData.value = list.map((item) => {
+					const staff = { staffCode: String(item.staffCode), staffName: String(item.staffName) }
+					const text = toOptionValue(staff)
+					if (!selectedMap.has(text)) selectedMap.set(text, staff)
+					return text
+				})
 			})
 		} else {
 			currentData.value = []
 			options.value = []
+			selectedMap.clear()
 		}
 	},
 	{ immediate: true, deep: true }
@@ -144,7 +160,9 @@ function handleSearch(query: string): void {
 			if (seq !== searchSeq) return
 			const list = ((response as { data?: EmployeeOption[] }).data || []) as EmployeeOption[]
 			options.value = list.map((item) => {
-				const text = item.staffName + '-' + item.staffCode
+				const text = toOptionValue(item)
+				// 搜索结果写入缓存：后续选中回传直接反查员工信息
+				selectedMap.set(text, { staffCode: item.staffCode, staffName: item.staffName })
 				return {
 					...item,
 					label: text,
@@ -163,16 +181,9 @@ function handleSearch(query: string): void {
 }
 
 function searchChange(e: string[]): void {
-	let selected: Array<{ staffCode: string; staffName: string }> = []
-	if (e && e.length) {
-		selected = (e || []).map((item) => {
-			const arr = item.split('-')
-			return {
-				staffCode: arr[1],
-				staffName: arr[0]
-			}
-		})
-	}
+	const selected = (e || [])
+		.map((value) => selectedMap.get(value))
+		.filter((item): item is { staffCode: string; staffName: string } => !!item)
 	emit('change', selected)
 	emit('update:modelValue', selected)
 }

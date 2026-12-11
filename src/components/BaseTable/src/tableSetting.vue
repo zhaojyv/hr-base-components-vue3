@@ -102,9 +102,10 @@ const checkedKeys = ref<string[]>([])
 /** 递归为节点补 nodeKey：有 prop 用 prop，分组列按下标生成 */
 function toTreeNodes(list: TableColumnConfig[], prefix = ''): SettingNode[] {
 	return list.map((item, index) => {
-		const children = item.children as TableColumnConfig[] | undefined
+		// children 由递归结果接管：先摘下，避免中间态把原始子列直接塞进 SettingNode
+		const { children, ...rest } = item
 		const node: SettingNode = {
-			...item,
+			...rest,
 			nodeKey: item.prop || `${prefix}group-${index}`
 		}
 		if (children && children.length) node.children = toTreeNodes(children, `${node.nodeKey}-`)
@@ -151,9 +152,24 @@ function open(columns: TableColumnConfig[]): void {
 	visible.value = true
 }
 
-/** 预设快捷勾选：列表为叶子列 prop，父级勾选态由 el-tree 自行联动 */
+/** 收集锁定列（noSetColumn）的叶子 prop：预设勾选时必须一并选中，保证 UI 与表格实际显示一致 */
+function collectLockedProps(list: TableColumnConfig[]): string[] {
+	const keys: string[] = []
+	list.forEach((item) => {
+		const children = item.children as TableColumnConfig[] | undefined
+		if (children && children.length) {
+			keys.push(...collectLockedProps(children))
+			return
+		}
+		if (item.prop && item.noSetColumn) keys.push(item.prop)
+	})
+	return keys
+}
+
+/** 预设快捷勾选：列表为叶子列 prop，父级勾选态由 el-tree 自行联动；锁定列强制勾选 */
 function handlePreset(list: string[]): void {
-	treeRef.value?.setCheckedKeys(list)
+	const locked = collectLockedProps(sourceColumns.value)
+	treeRef.value?.setCheckedKeys([...new Set([...list, ...locked])])
 }
 
 function handleConfirm(): void {

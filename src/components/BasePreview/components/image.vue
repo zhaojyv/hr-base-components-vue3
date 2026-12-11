@@ -4,43 +4,26 @@
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
  * @LastEditTime : 2026-12-11 08:45:00
  * @FilePath     : /hr-base-components-vue3/src/components/BasePreview/components/image.vue
- * @Description  : 图片预览（替代外部 ImageViewer：el-dialog + img，关闭时清空地址）
+ * @Description  : 图片预览（替代外部 ImageViewer：PreviewShell + img，关闭时清空地址）
  *
 -->
 <template>
-	<el-dialog
-		v-model="dialogVisible"
-		title="预览"
-		append-to-body
-		destroy-on-close
-		width="90%"
+	<PreviewShell
+		:url="props.url"
 		@closed="handleClosed"
 	>
-		<div
-			v-if="fileUrl"
-			class="previewBody imageBody"
-		>
+		<div class="imageBody">
 			<img
-				:src="fileUrl"
+				:src="props.url"
 				:alt="props.name || '图片预览'"
 				class="previewImage"
 			/>
 		</div>
-		<BaseEmpty v-else />
-		<template #footer>
-			<el-button
-				type="primary"
-				@click="dialogVisible = false"
-			>
-				关闭
-			</el-button>
-		</template>
-	</el-dialog>
+	</PreviewShell>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import BaseEmpty from '../../BaseEmpty/index.vue'
+import PreviewShell from './PreviewShell.vue'
 
 defineOptions({ name: 'ImagePreview' })
 
@@ -62,38 +45,19 @@ const emit = defineEmits<{
 	closed: []
 }>()
 
-const dialogVisible = ref(false)
-const fileUrl = ref('')
-
-watch(
-	() => props.url,
-	(newVal) => {
-		if (!newVal) return
-		fileUrl.value = newVal
-		dialogVisible.value = true
-	},
-	{
-		immediate: true
-	}
-)
-
-/** 关闭后清空地址，避免大图常驻内存 */
+/** 关闭后由外壳清空地址，这里只上报给入口 */
 const handleClosed = (): void => {
-	fileUrl.value = ''
 	emit('closed')
 }
 </script>
 
 <style scoped lang="scss">
-.previewBody {
-	height: 70vh;
-	width: 100%;
-}
-
 .imageBody {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	height: 100%;
+	width: 100%;
 	background-color: var(--el-fill-color-light);
 }
 

@@ -4,7 +4,7 @@
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
  * @LastEditTime : 2026-12-11 08:45:00
  * @FilePath     : /hr-base-components-vue3/src/components/BaseIcon/index.vue
- * @Description  : SVG 图标组件（Vue3 script setup；依赖宿主注入的 svg sprite，按 #icon-* 引用）
+ * @Description  : SVG 图标组件（Vue3 script setup；依赖宿主注入的 svg sprite，按 #icon-* 引用；仅 http(s) 外链走 mask 着色）
  *
 -->
 <template>
@@ -29,12 +29,12 @@ import { computed } from 'vue'
 defineOptions({ name: 'BaseIcon' })
 
 const props = defineProps({
-	/** svg 图标名称（对应 sprite 中的 #icon-{icon}），也支持 http/mailto/tel 外链 */
+	/** svg 图标名称（对应 sprite 中的 #icon-{icon}），也支持 http(s) 外链图标 */
 	icon: {
 		type: String,
 		required: true
 	},
-	/** 图标颜色 */
+	/** 图标颜色（sprite 图标经 currentColor 生效，外链图标经 mask 背景色生效） */
 	color: {
 		type: String,
 		default: ''
@@ -44,15 +44,15 @@ const props = defineProps({
 		type: String,
 		default: ''
 	},
-	/** 图标尺寸（px） */
+	/** 图标尺寸：数字或纯数字字符串按 px，带单位字符串（如 '1.5em'）原样使用 */
 	size: {
 		type: [String, Number],
-		default: '16'
+		default: 16
 	}
 })
 
-/** 是否外部链接图标 */
-const isExternal = computed<boolean>(() => /^(https?:|mailto:|tel:)/.test(props.icon))
+/** 是否外链图标：仅 http(s) 地址，mailto/tel 按普通 sprite 名称处理（不再走 mask 着色） */
+const isExternal = computed<boolean>(() => /^https?:\/\//i.test(props.icon))
 
 /** sprite 引用地址 */
 const iconName = computed<string>(() => `#icon-${props.icon}`)
@@ -60,19 +60,29 @@ const iconName = computed<string>(() => `#icon-${props.icon}`)
 /** 图标 class */
 const svgClass = computed<string>(() => (props.class ? `svg-icon ${props.class}` : 'svg-icon'))
 
+/** 尺寸归一：数字与纯数字字符串按 px，带单位字符串原样 */
+const normalizedSize = computed<string>(() => {
+	const value = props.size
+	if (typeof value === 'number') return `${value}px`
+	const text = String(value ?? '').trim()
+	if (!text) return ''
+	return /^\d+(\.\d+)?$/.test(text) ? `${text}px` : text
+})
+
 /** 图标颜色与尺寸 */
 const svgStyle = computed(() => ({
 	color: props.color || '',
-	width: `${props.size}px`,
-	height: `${props.size}px`
+	width: normalizedSize.value,
+	height: normalizedSize.value
 }))
 
-/** 外链图标用 mask 着色 */
+/** 外链图标用 mask 着色：color 透传给 background-color: currentColor */
 const styleExternalIcon = computed(() => ({
+	color: props.color || '',
 	mask: `url(${props.icon}) no-repeat 50% 50%`,
 	'-webkit-mask': `url(${props.icon}) no-repeat 50% 50%`,
-	width: `${props.size}px`,
-	height: `${props.size}px`
+	width: normalizedSize.value,
+	height: normalizedSize.value
 }))
 </script>
 
