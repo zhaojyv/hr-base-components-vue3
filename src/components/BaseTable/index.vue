@@ -2,23 +2,43 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2023-12-01 14:16:31
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-04 09:20:00
+ * @LastEditTime : 2026-12-11 10:00:00
  * @FilePath     : /work-attendance-web/src/components/BaseTable/index.vue
- * @Description  : 自定义表格（Vue3 script setup 重构版，列渲染抽离为 ColumnRender.ts）
+ * @Description  : 自定义表格（Vue3 script setup 重构版，列渲染抽离为 ColumnRender.ts，
+ *                 列显隐设置见 columnsSetting.ts 与 src/tableSetting.vue）
  *
 -->
 <template>
 	<div class="BaseTable">
+		<!-- 工具栏：自定义操作区 + 列设置入口；两者都没有时不渲染，保持原有布局 -->
+		<div
+			v-if="$slots.toolbar || showSettingEntry"
+			class="toolbar"
+		>
+			<slot name="toolbar"></slot>
+			<el-button
+				v-if="showSettingEntry"
+				type="primary"
+				plain
+				class="settingButton"
+				@click="handleShowSetting"
+			>
+				设置显示列
+			</el-button>
+		</div>
 		<el-table
 			ref="tableRef"
 			v-loading="loading"
 			:data="list"
 			:row-key="rowKey"
-			stripe
+			:stripe="stripe"
 			height="100%"
 			:border="true"
-			:class="autoHeight ? '' : 'fullHeight'"
+			:class="tableClass"
+			:highlight-current-row="highlightCurrent"
 			v-bind="$attrs"
+			@select="handleSelect"
+			@select-all="handleSelectAll"
 		>
 			<!-- 多选列：通过 prop 控制显隐，模板直出保证 el-table 正确初始化选择机制 -->
 			<el-table-column
@@ -30,7 +50,7 @@
 			/>
 			<!-- 列渲染统一交给 ColumnRender（多级表头 / 索引列 / render / formatter / 父组件具名插槽） -->
 			<ColumnRender
-				v-for="(item, index) in columns"
+				v-for="(item, index) in columnList"
 				:key="index + 'table'"
 				:column="item"
 				:parent-slots="slots"
@@ -58,20 +78,38 @@
 				@size-change="handleSizeChange"
 			/>
 		</div>
+		<TableSetting
+			ref="settingRef"
+			:storage-key="storageKey"
+			:setting="settingGroups"
+			@confirm="handleSettingConfirm"
+		/>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, useSlots, type PropType } from 'vue'
+import { computed, onBeforeUnmount, ref, useSlots, watch, type PropType } from 'vue'
 import type { TableInstance } from 'element-plus'
 import ColumnRender from './ColumnRender'
+import TableSetting from './src/tableSetting.vue'
 import BaseEmpty from '../BaseEmpty/index.vue'
+import debounce from '../../utils/debounce'
+import { deepClone } from '../../utils'
+import { buildSettingGroups, resolveColumns, type TableSettingPreset } from './columnsSetting'
 import type { TableColumnConfig } from '../../types/business'
 
 defineOptions({ name: 'BaseTable', inheritAttrs: false })
 
 /** 列表接口：入参为合并后的分页参数，返回接口原始响应 */
 type TableApi = (params: Record<string, unknown>) => Promise<unknown>
+/** 带取消能力的列表请求（防抖开启时使用） */
+type ListRequest = (obj?: Record<string, unknown>) => void
+type DebouncedListRequest = ListRequest & { cancel: () => void }
+
+/** 列设置抽屉对外方法（通过 ref 调用） */
+interface TableSettingInstance {
+	open: (columns: TableColumnConfig[]) => void
+}
 
 const props = defineProps({
 	showOverflowTooltip: {
@@ -94,6 +132,11 @@ const props = defineProps({
 	api: {
 		type: Function as PropType<TableApi>,
 		default: undefined
+	},
+	/** 请求防抖毫秒数：0 表示关闭（调用即请求，保持原行为） */
+	debounceWait: {
+		type: Number,
+		default: 0
 	},
 	autoHeight: {
 		type: Boolean,
@@ -134,6 +177,41 @@ const props = defineProps({
 		type: Boolean,
 		default: false
 	},
+	/** 选择模式：single 时只保留最后一次勾选的行，并隐藏表头全选框 */
+	selectionMode: {
+		type: String as PropType<'multiple' | 'single'>,
+		default: 'multiple'
+	},
+	/** 斑马纹（保持原有默认行为） */
+	stripe: {
+		type: Boolean,
+		default: true
+	},
+	/** 行悬停高亮：关闭后覆盖 el-table 默认 hover 背景 */
+	rowHover: {
+		type: Boolean,
+		default: true
+	},
+	/** 点击行高亮（el-table highlight-current-row）；默认关闭以保持库内既有视觉 */
+	highlightCurrent: {
+		type: Boolean,
+		default: false
+	},
+	/** 是否展示列设置入口（需同时提供 setting 预设，否则无预设可切换） */
+	showColumnsSetting: {
+		type: Boolean,
+		default: false
+	},
+	/** 列显隐预设：simple 最简（同时锁定为不可取消），default 默认显示 */
+	setting: {
+		type: Object as PropType<TableSettingPreset>,
+		default: () => ({})
+	},
+	/** 列设置 localStorage 键，完全由调用方决定；为空时不持久化 */
+	storageKey: {
+		type: String,
+		default: ''
+	},
 	/** 行数据主键字段：接口行无 id 时可传空串关闭 row-key（按对象引用识别行） */
 	rowKey: {
 		type: String,
@@ -149,6 +227,8 @@ const props = defineProps({
 const emit = defineEmits<{
 	'update:modelValue': [list: unknown[]]
 	totalChange: [total: number]
+	select: [selection: unknown[], row: Record<string, unknown>]
+	'select-all': [selection: unknown[]]
 }>()
 
 const slots = useSlots()
@@ -164,8 +244,52 @@ const page = ref(1)
 const rows = ref(props.pageSize)
 const loading = ref(false)
 const tableRef = ref<TableInstance | null>(null)
+const settingRef = ref<TableSettingInstance | null>(null)
+/** 实际参与渲染的列配置（列设置开启时为带 hidden / disabled 标记的副本） */
+const columnList = ref<TableColumnConfig[]>([])
 /** 列表请求序号：快速翻页/重复查询时丢弃过期响应，避免旧结果覆盖最新数据 */
 let listSeq = 0
+/** 防抖包装后的取数函数：debounceWait > 0 时惰性创建 */
+let debouncedGetList: DebouncedListRequest | null = null
+
+/** 列设置入口显隐：无预设时按钮没有可选项，直接隐藏 */
+const showSettingEntry = computed(
+	() => props.showColumnsSetting && !!(props.setting?.simple?.length || props.setting?.default?.length)
+)
+
+/** 设置抽屉的预设分组（simple / default / all） */
+const settingGroups = computed(() => buildSettingGroups(props.columns, props.setting))
+
+/** el-table 根类名：撑满高度 / 单选隐藏表头全选 / 关闭行 hover */
+const tableClass = computed(() => [
+	props.autoHeight ? '' : 'fullHeight',
+	props.selectionMode === 'single' ? 'is-single-selection' : '',
+	props.rowHover ? '' : 'no-row-hover'
+])
+
+// 列配置 / 预设 / 缓存键变化时重算渲染列，保证外部更新 columns 后表格随之刷新
+watch(
+	() => [props.columns, props.setting, props.showColumnsSetting, props.storageKey],
+	() => {
+		columnList.value = resolveColumns(props.columns, props.setting, props.showColumnsSetting, props.storageKey)
+	},
+	{ deep: true, immediate: true }
+)
+
+// 防抖时长变化后重建包装函数，避免沿用旧延时
+watch(
+	() => props.debounceWait,
+	() => {
+		debouncedGetList?.cancel()
+		debouncedGetList = null
+	}
+)
+
+// 卸载时取消未触发的防抖请求，避免回调继续修改已销毁组件的状态
+onBeforeUnmount(() => {
+	debouncedGetList?.cancel()
+	debouncedGetList = null
+})
 
 /** 列表变化回写 v-model */
 function emitList(): void {
@@ -202,10 +326,10 @@ function getNestedValue(obj: unknown, path: string): unknown {
 }
 
 /**
- * 查询列表：按 pageNoKey / pageSizeKey 注入分页参数后取数
+ * 实际取数：按 pageNoKey / pageSizeKey 注入分页参数后请求
  * @param obj 额外透传参数（合并优先级最高）
  */
-function getList(obj?: Record<string, unknown>): void {
+function fetchList(obj?: Record<string, unknown>): void {
 	const api = props.api
 	if (!api) return
 	const seq = ++listSeq
@@ -243,6 +367,20 @@ function getList(obj?: Record<string, unknown>): void {
 		.finally(() => {
 			if (seq === listSeq) loading.value = false
 		})
+}
+
+/**
+ * 查询列表：debounceWait > 0 时经防抖包装，连续翻页 / 重复查询只发最后一次
+ * @param obj 额外透传参数（合并优先级最高）
+ */
+function getList(obj?: Record<string, unknown>): void {
+	if (!props.api) return
+	if (props.debounceWait > 0) {
+		if (!debouncedGetList) debouncedGetList = debounce(fetchList, props.debounceWait)
+		debouncedGetList(obj)
+		return
+	}
+	fetchList(obj)
 }
 
 /** 每页条数变化：回到第一页重新取数 */
@@ -287,8 +425,43 @@ function getTable(): TableInstance | null {
 	return tableRef.value
 }
 
+/** 表格滚回顶部：兼容 Element Plus 内部滚动容器结构 */
+function scrollToTop(): void {
+	const root = tableRef.value?.$el as HTMLElement | undefined
+	const wrap =
+		root?.querySelector<HTMLElement>('.el-scrollbar__wrap') ||
+		root?.querySelector<HTMLElement>('.el-table__body-wrapper')
+	if (wrap) wrap.scrollTop = 0
+}
+
+/** 勾选行：单选模式下清空其它行，只保留当前行（表头全选框已由样式隐藏） */
+function handleSelect(selection: unknown[], row: Record<string, unknown>): void {
+	if (props.selectionMode === 'single' && selection.length > 0) {
+		tableRef.value?.clearSelection()
+		tableRef.value?.toggleRowSelection(row, true)
+		emit('select', [row], row)
+		return
+	}
+	emit('select', selection, row)
+}
+
+/** 全选：原样转发 el-table 事件（单选模式下表头全选框不可见，不会触发） */
+function handleSelectAll(selection: unknown[]): void {
+	emit('select-all', selection)
+}
+
+/** 打开列设置抽屉：传入副本，避免抽屉内勾选直接改动当前列配置 */
+function handleShowSetting(): void {
+	settingRef.value?.open(deepClone(columnList.value))
+}
+
+/** 列设置确认：沿用抽屉返回的新列配置 */
+function handleSettingConfirm(columns: TableColumnConfig[]): void {
+	columnList.value = columns
+}
+
 // 对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用）
-defineExpose({ refresh, getList, search, reset, getTable })
+defineExpose({ refresh, getList, search, reset, getTable, scrollToTop })
 </script>
 
 <style scoped lang="scss">
@@ -298,10 +471,41 @@ defineExpose({ refresh, getList, search, reset, getTable })
 .BaseTable {
 	display: flex;
 	flex-direction: column;
+	.toolbar {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 10px;
+		.settingButton {
+			margin-left: auto;
+		}
+	}
 	.pagination-container {
 		display: flex;
 		justify-content: center;
 		margin-top: 10px;
+	}
+	/* 关闭行 hover：同时覆盖 CSS :hover 与 el-table 的 hover-row 类，斑马纹行保持原底色 */
+	:deep(.el-table.no-row-hover .el-table__body tr:hover > td.el-table__cell),
+	:deep(.el-table.no-row-hover .el-table__body tr.hover-row > td.el-table__cell) {
+		background-color: #ffffff !important;
+	}
+	:deep(.el-table.no-row-hover .el-table__body tr.el-table__row--striped:hover > td.el-table__cell),
+	:deep(.el-table.no-row-hover .el-table__body tr.hover-row.el-table__row--striped > td.el-table__cell) {
+		background-color: var(--el-fill-color-lighter) !important;
+	}
+	/* 单选模式隐藏表头全选框：保留单元格占位，避免表头错位 */
+	:deep(.el-table.is-single-selection .el-table__header-wrapper .el-table-column--selection .cell) {
+		visibility: hidden;
+	}
+	/* 必填列表头红色星号（由 ColumnRender 渲染，需穿透 scoped） */
+	:deep(.base-table-required) {
+		display: inline-flex;
+		align-items: center;
+		.base-table-required__star {
+			margin-right: 2px;
+			color: var(--el-color-danger);
+		}
 	}
 }
 </style>

@@ -56,6 +56,11 @@ const props = defineProps({
 		type: Object as PropType<Record<string, unknown>>,
 		default: () => ({})
 	},
+	/** 导出前置校验：入参为 params，返回 false 时中断导出且不进入 loading，提示由调用方负责 */
+	beforeExport: {
+		type: Function as PropType<((params: Record<string, unknown>) => boolean) | null>,
+		default: null
+	},
 	callback: {
 		type: Function,
 		default: () => () => ({})
@@ -93,7 +98,15 @@ function checkUploadFile(data: unknown): Promise<{ success: boolean; data?: unkn
 				try {
 					const responseText = String(e.target?.result ?? '')
 					const jsonResponse = JSON.parse(responseText)
-					resolve(jsonResponse.success ? { success: true, data } : { success: false, data: jsonResponse })
+					const hasSuccessFlag = typeof jsonResponse.success === 'boolean'
+					const hasStatusFlag = typeof jsonResponse.status === 'number'
+					// 非业务响应结构，按正常文件处理
+					if (!hasSuccessFlag && !hasStatusFlag) {
+						resolve({ success: true, data })
+						return
+					}
+					const isSuccess = hasSuccessFlag ? jsonResponse.success !== false : jsonResponse.status === 0
+					resolve(isSuccess ? { success: true, data } : { success: false, data: jsonResponse })
 				} catch {
 					resolve({ success: true, data })
 				}
@@ -136,12 +149,14 @@ function downloadFile(data: BlobLike | null | undefined, filename: string): bool
 }
 
 function handleExport(): void {
-	loading.value = true
+	if (loading.value) return
 	if (!props.api) {
 		ElMessage.warning('请传入导出接口')
-		loading.value = false
 		return
 	}
+	// 前置校验不通过直接拦截，避免进入 loading 或触发 catch 的「导出失败」提示
+	if (props.beforeExport && !props.beforeExport(props.params)) return
+	loading.value = true
 	let request: Promise<unknown>
 	try {
 		request = props.api({ ...props.params })
@@ -161,8 +176,9 @@ function handleExport(): void {
 				downloadFile(result.data as BlobLike, props.name || `导出文件-${dayjs().format('YYYYMMDDHHmmss')}.xls`)
 				props.callback && isFunc(props.callback) && props.callback()
 			} else {
-				const errorData = result.data as { message?: string } | undefined
-				ElMessage.error(errorData?.message || '下载失败')
+				const errorData = result.data as
+					{ message?: string; msg?: string; data?: { message?: string } } | undefined
+				ElMessage.error(errorData?.message || errorData?.msg || errorData?.data?.message || '下载失败')
 			}
 		})
 		.catch((error: { message?: string }) => {

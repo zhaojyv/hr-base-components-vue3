@@ -2,13 +2,15 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2023-12-01 14:16:31
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-04 09:20:00
+ * @LastEditTime : 2026-12-11 10:00:00
  * @FilePath     : /work-attendance-web/src/components/BaseTable/ColumnRender.ts
  * @Description  : 自定义表格列渲染（Vue3 h 函数组件；由原 ColumnRender.vue 迁移）
+ *                 支持必填表头星号、行内预警单元格
  *
  */
 import { defineComponent, h, type Component, type PropType, type Slots, type VNode } from 'vue'
 import { ElTableColumn } from 'element-plus'
+import TableWarning from './src/tableWarning.vue'
 import type { TableColumnConfig } from '../../types/business'
 
 /**
@@ -83,6 +85,32 @@ function formatCellDisplay(value: unknown, emptyText: string): unknown {
 	return isCellEmpty(value) ? emptyText : value
 }
 
+/** 必填列表头：红色星号 + 标题 */
+function renderRequiredHeader(column: TableColumnConfig): VNode {
+	return h('div', { class: 'base-table-required' }, [
+		h('span', { class: 'base-table-required__star' }, '*'),
+		h('span', column.label)
+	])
+}
+
+/**
+ * 解析行内预警文案
+ * warningKey 指向行内的预警数组字段（支持 a.b.c 路径）；元素为字符串直接使用，
+ * 为对象时取 warningMsgKey（默认 msg）字段，不依赖具体业务数据结构
+ */
+function getWarningMessages(row: Record<string, unknown>, column: TableColumnConfig): string[] {
+	const warningKey = column.warningKey as string | undefined
+	if (!warningKey) return []
+	const msgKey = (column.warningMsgKey as string | undefined) || 'msg'
+	const raw = getCellValue(row, warningKey)
+	const items = Array.isArray(raw) ? raw : raw ? [raw] : []
+	return items.reduce<string[]>((messages, item) => {
+		const text = typeof item === 'string' ? item : getCellValue(item as Record<string, unknown>, msgKey)
+		if (text !== null && text !== undefined && text !== '') messages.push(String(text))
+		return messages
+	}, [])
+}
+
 /**
  * 将插槽 / 渲染函数返回值归一为数组：
  * el-table-column 内部会对 default、header 插槽结果直接调用 .some，返回 undefined 会抛错
@@ -98,7 +126,8 @@ function normalizeSlotResult(result: unknown): unknown[] {
  * - selection / expand 直接透传列配置
  * - index 列展示跨页连续序号，默认居中且不显示溢出提示
  * - children 递归渲染子列，构成多级表头
- * - 单元格内容优先级：父组件具名插槽 > render > formatter；无自定义内容时由 formatter 兜底空文本
+ * - required 列表头渲染红色星号（headerRender 优先）
+ * - 单元格内容优先级：行内预警 > 父组件具名插槽 > render > formatter；无自定义内容时由 formatter 兜底空文本
  * @param column 列配置
  * @param options 渲染上下文（插槽、空文本、分页信息等）
  * @param key 子列 vnode key（默认使用列 prop 或下标）
@@ -147,6 +176,13 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 	if (childColumns && childColumns.length) {
 		// children 数组仅用于递归，不作为属性透传
 		delete colProps[childrenKey || 'children']
+		const groupSlots: Record<string, unknown> = {
+			default: () =>
+				childColumns
+					.map((child, childIndex) => renderColumn(child, options, child.prop || childIndex))
+					.filter((node): node is VNode => node !== null)
+		}
+		if (column.required) groupSlots.header = (): VNode[] => [renderRequiredHeader(column)]
 		return h(
 			Column,
 			{
@@ -154,22 +190,28 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 				showOverflowTooltip: true,
 				key
 			},
-			{
-				default: () =>
-					childColumns
-						.map((child, childIndex) => renderColumn(child, options, child.prop || childIndex))
-						.filter((node): node is VNode => node !== null)
-			}
+			groupSlots
 		)
 	}
 
 	const parentSlot = column.prop ? parentSlots[column.prop] : undefined
-	const hasCustomContent = !!(parentSlot || column.slot || renderFn || formatterFn)
+	const hasCustomContent = !!(parentSlot || column.slot || renderFn || formatterFn || column.warningKey)
 
 	const columnSlots: Record<string, unknown> = {}
 
 	if (hasCustomContent) {
 		columnSlots.default = (scope: CellScope): unknown[] => {
+			// 预警优先于其它内容：该行有预警时必须把图标展示出来，不能被插槽 / formatter 吞掉
+			const warningMessages = getWarningMessages(scope.row, column)
+			if (warningMessages.length) {
+				return [
+					h(TableWarning, {
+						messages: warningMessages,
+						text: getCellValue(scope.row, column.prop),
+						emptyText
+					})
+				]
+			}
 			// 优先级 1: 父组件具名插槽（每次渲染时实时读取，保证插槽内容随父组件状态更新）
 			const slot = column.prop ? parentSlots[column.prop] : undefined
 			if (slot) {
@@ -194,6 +236,10 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 				const result = formatterFn(scope.row, scope.column, cellValue, scope.$index)
 				return normalizeSlotResult(formatCellDisplay(result, emptyText))
 			}
+			// 仅声明了 warningKey 的列：本行无预警时按普通单元格规则展示原值
+			if (column.warningKey) {
+				return normalizeSlotResult(formatCellDisplay(getCellValue(scope.row, column.prop), emptyText))
+			}
 			// 兜底：页面声明了 slot 但未提供对应具名插槽时，返回空数组交由表格默认渲染
 			return []
 		}
@@ -206,6 +252,8 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 	if (headerRenderFn) {
 		columnSlots.header = (scope: HeaderScope): unknown[] =>
 			normalizeSlotResult(headerRenderFn({ ...scope, h, createElement: h }))
+	} else if (column.required) {
+		columnSlots.header = (): VNode[] => [renderRequiredHeader(column)]
 	}
 
 	return h(

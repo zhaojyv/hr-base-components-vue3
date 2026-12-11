@@ -38,6 +38,12 @@ export interface BaseAdapters {
 	fuzzyMatchOperateType?: (params: Record<string, unknown>) => Promise<unknown>
 	/** 员工查询（BaseQueryEmployeeMultiple） */
 	queryUser?: (params: Record<string, unknown>) => Promise<unknown>
+	/** 单位查询（BaseUnitSearch）：入参为关键字，返回 { status, message, data } */
+	searchUnit?: (keyword: string) => Promise<{
+		status?: number
+		message?: string
+		data?: Array<{ unitPk: string; unitName: string }>
+	}>
 }
 
 /** 插件安装选项 */

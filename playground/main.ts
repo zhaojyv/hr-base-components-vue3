@@ -2,6 +2,8 @@ import { createApp } from 'vue'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
+// 注册 src/assets/svg 内置图标 sprite，供 BaseIcon 使用
+import 'virtual:svg-icons-register'
 import BaseComponentsVue3 from '../src/index'
 import App from './App.vue'
 

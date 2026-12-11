@@ -15,7 +15,9 @@
 		"base-components"
 	],
 	"sideEffects": [
-		"**/*.css"
+		"**/*.css",
+		"./dist/svg-icons.js",
+		"./dist/_virtual/**"
 	],
 	"type": "module",
 	"main": "./dist/index.js",
@@ -34,6 +36,14 @@
 		},
 		"./style.css": "./dist/style.css",
 		"./dist/style.css": "./dist/style.css",
+		"./svg-icons": {
+			"types": "./dist/svg-icons.d.ts",
+			"import": "./dist/svg-icons.js"
+		},
+		"./preview": {
+			"types": "./dist/preview.d.ts",
+			"import": "./dist/preview.js"
+		},
 		"./dist/components/*": "./dist/components/*"
 	},
 	"files": [
@@ -58,8 +68,31 @@
 	},
 	"peerDependencies": {
 		"@element-plus/icons-vue": "^2.3.2",
+		"@js-preview/docx": "^1.6.4",
+		"@js-preview/excel": "^1.7.14",
+		"@js-preview/pdf": "^2.0.10",
 		"element-plus": "^2.14.0",
-		"vue": "^3.5.0"
+		"pdf-vue3": "^2.0.1",
+		"vue": "^3.5.0",
+		"vue-router": "^4.0.0",
+		"xgplayer": "^3.0.27"
+	},
+	"peerDependenciesMeta": {
+		"@js-preview/docx": {
+			"optional": true
+		},
+		"@js-preview/excel": {
+			"optional": true
+		},
+		"@js-preview/pdf": {
+			"optional": true
+		},
+		"pdf-vue3": {
+			"optional": true
+		},
+		"xgplayer": {
+			"optional": true
+		}
 	},
 	"dependencies": {
 		"dayjs": "^1.11.23"
@@ -68,11 +101,13 @@
 		"@element-plus/icons-vue": "^2.3.2",
 		"@vitejs/plugin-vue": "^6.1.1",
 		"element-plus": "^2.14.9",
+		"fast-glob": "^3.3.3",
 		"prettier": "^3.10.2",
 		"sass": "^1.109.0",
 		"typescript": "npm:@typescript/typescript6@^6.0.2",
 		"vite": "^8.4.2",
 		"vite-plugin-dts": "^5.1.2",
+		"vite-plugin-svg-icons": "^2.0.1",
 		"vitepress": "^1.6.4",
 		"vue": "^3.5.47",
 		"vue-tsc": "^3.4.1"

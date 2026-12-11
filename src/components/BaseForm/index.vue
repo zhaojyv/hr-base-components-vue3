@@ -107,6 +107,11 @@ const props = defineProps({
 		type: Object as PropType<BaseFormData>,
 		default: undefined
 	},
+	/** v-model:form 绑定值：与 modelValue 等价，二者同时存在时以 modelValue 为准 */
+	form: {
+		type: Object as PropType<BaseFormData>,
+		default: undefined
+	},
 	/** 声明但未参与渲染，保留以兼容存量调用方 */
 	isCol: {
 		type: [Boolean, String] as PropType<boolean | string>,
@@ -159,6 +164,7 @@ const props = defineProps({
 const emit = defineEmits<{
 	change: [formData: BaseFormData]
 	'update:modelValue': [formData: BaseFormData]
+	'update:form': [formData: BaseFormData]
 }>()
 
 /** el-form 校验回调（Element Plus 回调签名：是否通过 + 未通过字段集合） */
@@ -172,8 +178,19 @@ const schemaList = ref<BaseFormSchema[]>([])
 /** 默认栅格：仅当项级 col 与表单级 col 都缺省时兜底 */
 const defaultCol = { xs: 24 }
 
-/** 外部表单数据源（v-model:modelValue） */
-const externalValue = computed<BaseFormData>(() => props.modelValue ?? {})
+/** 外部表单数据源：modelValue 优先，其次 form，都没有时为空对象 */
+const externalValue = computed<BaseFormData>(() => props.modelValue ?? props.form ?? {})
+
+/**
+ * 绑定对象是否显式提供了该键的值
+ * 0 / false / '' 都算「有值」，只有键缺失或值为 null/undefined 才回落到 schema 默认值
+ * @param source 绑定对象
+ * @param key 字段名
+ */
+function hasBindValue(source: BaseFormData, key: string): boolean {
+	if (!Object.prototype.hasOwnProperty.call(source, key)) return false
+	return source[key] !== null && source[key] !== undefined
+}
 
 // schema 变化时同步表单项集合，并按优先级补齐缺失的初始值
 watch(
@@ -191,8 +208,10 @@ watch(
 			if (!prop) return
 			// 已存在的键不覆盖，避免用户输入被 schema 重算冲掉
 			if (formData[prop] !== undefined) return
-			// 取值优先级：外部 value > schema 默认值 > 空串（沿用 Vue2 版 || 语义，0/false 会落到默认值）
-			const value = externalValue.value[prop] || element.formItemProp?.value
+			// 取值优先级：绑定对象中该键有值（0/false/'' 也算）> schema 默认值 > 空串
+			const value = hasBindValue(externalValue.value, prop)
+				? externalValue.value[prop]
+				: element.formItemProp?.value
 			formData[prop] = value !== null && value !== undefined ? value : ''
 		})
 	},
@@ -213,12 +232,13 @@ watch(
 	{ deep: true }
 )
 
-// 内部数据变化回写 v-model，并同步 change 事件
+// 内部数据变化回写绑定值（modelValue / form 同时抛，调用方用哪个都能工作）
 watch(
 	formData,
 	(newVal) => {
 		emit('change', newVal)
 		emit('update:modelValue', newVal)
+		emit('update:form', newVal)
 	},
 	{ deep: true }
 )
@@ -232,7 +252,7 @@ function hasSlot(item: BaseFormSchema): boolean {
 /** 表单项挂载后，把外部 value 中尚未进入 formData 的值补进来（替代 Vue2 的 @hook:mounted） */
 function formItemMounted(item: BaseFormSchema): void {
 	const prop = item.formItemProp && item.formItemProp.prop
-	if (prop && externalValue.value[prop] !== undefined && formData[prop] === undefined) {
+	if (prop && hasBindValue(externalValue.value, prop) && formData[prop] === undefined) {
 		formData[prop] = externalValue.value[prop]
 	}
 }
@@ -253,6 +273,16 @@ function reset(): void {
 }
 
 /**
+ * 重置指定表单项；不传或传空数组时重置全部
+ * @param propNames 表单项 prop（单个或数组）
+ */
+function resetFields(propNames?: string | string[]): void {
+	if (!formRef.value) return
+	const fields = Array.isArray(propNames) ? propNames : propNames ? [propNames] : []
+	formRef.value.resetFields(fields.length ? fields : undefined)
+}
+
+/**
  * 校验指定表单项
  * @param propNames 表单项 prop（单个或数组）
  * @param callback 校验完成回调（不传时吞掉 Element Plus 返回的 reject，保持 Vue2 版「无回调不抛错」的行为）
@@ -264,23 +294,28 @@ function validateField(propNames: string | string[], callback?: FormValidateCall
 }
 
 /**
- * 校验整个表单
- * @returns 通过时 resolve 内部 formData；不通过时 reject（无 reason，与 Vue2 版一致）
+ * 校验整个表单（保持旧契约）
+ * @returns 通过时 resolve 表单数据深拷贝，不通过时 reject（无 reason）
  */
-function validate(): Promise<BaseFormData> {
-	return new Promise((resolve, reject) => {
-		if (!formRef.value) {
-			reject()
-			return
-		}
-		formRef.value.validate((valid) => {
-			if (valid) {
-				resolve(formData)
-			} else {
-				reject()
-			}
-		})
-	})
+async function validate(): Promise<BaseFormData> {
+	if (!formRef.value) return Promise.reject()
+	await formRef.value.validate()
+	return getFormData()
+}
+
+/**
+ * 校验整个表单并返回布尔结论
+ * @returns 是否通过；不通过返回 false 且不 reject（查询前校验用，避免未处理的 Promise 拒绝）
+ */
+async function validateSafe(): Promise<boolean> {
+	if (!formRef.value) return false
+	try {
+		await formRef.value.validate()
+		return true
+	} catch {
+		// 未通过字段由 el-form-item 自行展示错误，这里只回传结论
+		return false
+	}
 }
 
 /**
@@ -291,22 +326,34 @@ function clearValidate(propNames?: string | string[]): void {
 	formRef.value?.clearValidate(propNames)
 }
 
-/** 同步返回内部 formData 引用（非拷贝） */
+/** 返回内部 formData 的深拷贝，调用方改动不会影响表单 */
 function getFormData(): BaseFormData {
-	return formData
+	return deepClone(formData) as BaseFormData
 }
 
 /**
  * 追加 schema 项，并按 formItemProp.value 初始化数据（schemaList 换新数组，不影响父级）
  * @param list 追加的 schema 项
+ * @param position 插入位置：数字为下标，字符串为「插到该 prop 之后」；不传则追加到末尾
  */
-function addSchema(list: BaseFormSchema[] = []): void {
+function addSchema(list: BaseFormSchema[] = [], position?: number | string): void {
+	if (!list || !list.length) return
 	list.forEach((element) => {
 		const prop = element.formItemProp && element.formItemProp.prop
 		if (!prop) return
 		formData[prop] = element.formItemProp?.value
 	})
-	schemaList.value = [...schemaList.value, ...list]
+	const next = [...schemaList.value]
+	if (typeof position === 'number' && position >= 0) {
+		next.splice(Math.min(position, next.length), 0, ...list)
+	} else if (typeof position === 'string' && position) {
+		const index = next.findIndex((el) => el.formItemProp?.prop === position)
+		// 找不到锚点 prop 时退化为追加，避免表单项被静默丢弃
+		next.splice(index > -1 ? index + 1 : next.length, 0, ...list)
+	} else {
+		next.push(...list)
+	}
+	schemaList.value = next
 }
 
 /**
@@ -368,13 +415,17 @@ function editSchemaList(list: EditSchemaItem[] = []): void {
 
 /**
  * 按 prop 移除表单项
- * @param key 目标表单项 prop
+ * @param keys 目标表单项 prop（单个或数组）
  */
-function removeSchema(key: string): void {
-	const idx = schemaList.value.findIndex((el) => el.formItemProp?.prop === key)
-	if (idx > -1) {
-		schemaList.value.splice(idx, 1)
-	}
+function removeSchema(keys: string | string[]): void {
+	if (!keys) return
+	const list = Array.isArray(keys) ? keys : [keys]
+	list.forEach((key) => {
+		const idx = schemaList.value.findIndex((el) => el.formItemProp?.prop === key)
+		if (idx > -1) {
+			schemaList.value.splice(idx, 1)
+		}
+	})
 }
 
 // 公共契约：页面与 BaseTableSearch 通过 ref 调用的方法，名称与签名保持与 Vue2 版一致
@@ -383,8 +434,10 @@ defineExpose({
 	formItemMounted,
 	setValues,
 	reset,
+	resetFields,
 	validateField,
 	validate,
+	validateSafe,
 	clearValidate,
 	getFormData,
 	addSchema,

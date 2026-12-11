@@ -2,9 +2,9 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2023-12-01 09:23:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-04 09:10:57
+ * @LastEditTime : 2026-12-11 09:30:00
  * @FilePath     : /work-attendance-web/src/components/BaseForm/components.ts
- * @Description  : BaseForm 组件白名单（Element Plus 别名映射）与 schema 类型定义
+ * @Description  : BaseForm 组件白名单（短名 + El 前缀别名）与 schema 类型定义
  *
  */
 import type { Component } from 'vue'
@@ -29,9 +29,16 @@ import {
 	ElRate as Rate,
 	ElCascader as Cascader,
 	ElColorPicker as ColorPicker,
-	ElCalendar as Calendar
+	ElCalendar as Calendar,
+	ElTree as Tree,
+	ElSlider as Slider,
+	ElTransfer as Transfer,
+	ElCheckTag as CheckTag
 } from 'element-plus'
 import Select from './components/select.vue'
+import SelectV2 from './components/selectV2.vue'
+import RemoteSelect from './components/remoteSelect.vue'
+import Money from './components/money.vue'
 import BaseInputNumber from '../BaseInputNumber/index.vue'
 
 /**
@@ -57,7 +64,7 @@ export interface BaseFormSchema {
 	formItemProp?: {
 		/** 取值键 / el-form-item 的 prop / 插槽名 */
 		prop?: string
-		/** schema 默认值（外部 value 中存在同名键时以外部为准） */
+		/** schema 默认值（绑定对象中存在同名键且有值时以绑定值为准） */
 		value?: unknown
 		[key: string]: unknown
 	}
@@ -85,6 +92,7 @@ const components: Record<string, Component> = {
 	Input,
 	InputNumber,
 	Number: BaseInputNumber,
+	Money,
 	Radio,
 	RadioGroup,
 	RadioButton,
@@ -93,6 +101,8 @@ const components: Record<string, Component> = {
 	CheckboxGroup,
 	Switch,
 	Select,
+	SelectV2,
+	RemoteSelect,
 	Option,
 	OptionGroup,
 	Button,
@@ -103,7 +113,18 @@ const components: Record<string, Component> = {
 	Rate,
 	Cascader,
 	ColorPicker,
-	Calendar
+	Calendar,
+	Tree,
+	Slider,
+	Transfer,
+	CheckTag
 }
+
+// El 前缀别名：外部项目 schema 直接写 ElInput / ElSelect / ElDatePicker 等，指向同一实现；
+// 已存在的键（如 ElTree 由短名 Tree 派生）不覆盖
+Object.keys(components).forEach((key) => {
+	const alias = `El${key}`
+	if (!components[alias]) components[alias] = components[key]
+})
 
 export default components

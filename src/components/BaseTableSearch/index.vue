@@ -2,14 +2,17 @@
  * @Author       : 赵景宇 zhaojy@linker.net
  * @Date         : 2022-11-23 10:58:05
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-04 09:20:00
+ * @LastEditTime : 2026-12-11 09:40:00
  * @FilePath     : /work-attendance-web/src/components/BaseTableSearch/index.vue
  * @Description  : 表格搜索组件（Vue3 script setup 重构版）
  *
 -->
 
 <template>
-	<div class="BaseTableSearch">
+	<div
+		class="BaseTableSearch"
+		v-bind="rootAttrs"
+	>
 		<BaseForm
 			ref="baseFormRef"
 			v-model="formData"
@@ -20,6 +23,8 @@
 			:schema="formSchema"
 			:limit="limit"
 			:col="col"
+			:rules="rules"
+			v-bind="formAttrs()"
 			@change="handleChange"
 		>
 			<template
@@ -35,7 +40,16 @@
 				@click="handleLimit"
 			>
 				<template v-if="!showMoreSearch">
-					<span class="expand-text">展开</span>
+					<span class="expand-text">
+						展开
+						<!-- 折叠区已有非默认值时提示数量（显示在「展开」右上角） -->
+						<span
+							v-if="hiddenDirtyCount > 0"
+							class="hidden-dirty-badge"
+						>
+							{{ hiddenDirtyCount }}
+						</span>
+					</span>
 					<el-icon><ArrowDown /></el-icon>
 				</template>
 				<template v-else>
@@ -44,19 +58,21 @@
 				</template>
 			</el-button>
 			<el-button
+				v-if="confirm"
 				type="primary"
 				:icon="Search"
 				@click="handleSearch"
 			>
-				查询
+				{{ confirmText }}
 			</el-button>
 			<el-button
+				v-if="reset"
 				:icon="Refresh"
 				@click="handleReset()"
 				type="primary"
 				plain
 			>
-				重置
+				{{ resetText }}
 			</el-button>
 			<slot name="default"></slot>
 		</BaseForm>
@@ -64,20 +80,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, useSlots, type PropType } from 'vue'
+import { computed, ref, useAttrs, useSlots, watch, type PropType } from 'vue'
 import { ArrowDown, ArrowUp, Refresh, Search } from '@element-plus/icons-vue'
+import type { FormRules } from 'element-plus'
 import BaseForm from '../BaseForm/index.vue'
 import type { BaseFormSchema } from '../BaseForm/components'
 import type { SearchSchemaItem } from '../../types/business'
 
-defineOptions({ name: 'BaseTableSearch' })
+defineOptions({ name: 'BaseTableSearch', inheritAttrs: false })
 
 /** BaseForm 对外方法契约（通过 ref 调用，BaseForm 迁移后保持不变） */
 interface BaseFormInstance {
-	/** 获取表单当前数据 */
+	/** 获取表单当前数据（深拷贝） */
 	getFormData: () => Record<string, unknown>
 	/** 重置表单到初始值 */
 	reset: () => void
+	/** 校验并返回布尔结论（新版 BaseForm）；旧版本可能没有该方法 */
+	validateSafe?: () => Promise<boolean>
+	/** 旧版校验契约：通过 resolve 表单数据，不通过 reject */
+	validate?: () => Promise<unknown>
 }
 
 const props = defineProps({
@@ -113,6 +134,31 @@ const props = defineProps({
 	showLimit: {
 		type: Boolean,
 		default: false
+	},
+	/** 是否显示查询按钮 */
+	confirm: {
+		type: Boolean,
+		default: true
+	},
+	/** 是否显示重置按钮 */
+	reset: {
+		type: Boolean,
+		default: true
+	},
+	/** 查询按钮文案 */
+	confirmText: {
+		type: String,
+		default: '查询'
+	},
+	/** 重置按钮文案 */
+	resetText: {
+		type: String,
+		default: '重置'
+	},
+	/** 校验规则：配置后点击查询先校验，未通过不触发 search */
+	rules: {
+		type: Object as PropType<FormRules>,
+		default: () => ({})
 	}
 })
 
@@ -122,6 +168,7 @@ const emit = defineEmits<{
 	'update:modelValue': [data: Record<string, unknown>]
 }>()
 
+const attrs = useAttrs()
 const slots = useSlots()
 
 /** BaseForm 实例（模板 ref） */
@@ -139,12 +186,27 @@ const inlineValue = computed(() => props.inline as boolean)
 /** BaseForm 渲染层 schema 类型比页面配置更严格，运行时结构一致，绑定处做一次收窄转换 */
 const formSchema = computed(() => schemaList.value as unknown as BaseFormSchema[])
 
+/** 是否配置了校验规则（空对象视为未配置） */
+const hasRules = computed(() => Object.keys(props.rules || {}).length > 0)
+
 /** 需要透传给 BaseForm 的插槽名列表（排除默认插槽） */
 const slotsList = computed(() => {
 	const names = new Set(Object.keys(slots))
 	names.delete('default')
 	return [...names]
 })
+
+/**
+ * 透传给 BaseForm 的属性：class / style 留在根容器，其余（size、label-position 等）交给表单
+ * @returns 排除 class / style 后的属性集合
+ */
+function formAttrs(): Record<string, unknown> {
+	const { class: _class, style: _style, ...rest } = attrs
+	return rest
+}
+
+/** 根容器自身的属性：仅承接 class / style，保持原有样式透传行为 */
+const rootAttrs = computed(() => ({ class: attrs.class, style: attrs.style }))
 
 // v-model 同步：外部表单数据合并进内部 formData
 watch(
@@ -198,10 +260,26 @@ function refreshSchemaList(): void {
 	}
 }
 
-/** 查询：取 BaseForm 当前数据后抛出 search 事件（getFormData 为同步方法，直接取值） */
-function handleSearch(): void {
-	const data = baseFormRef.value?.getFormData()
-	emit('search', data)
+/**
+ * 查询：配置了 rules 时先校验，未通过则中止；随后抛出 BaseForm 当前数据
+ */
+async function handleSearch(): Promise<void> {
+	const form = baseFormRef.value
+	if (hasRules.value && form) {
+		let valid = true
+		if (typeof form.validateSafe === 'function') {
+			valid = await form.validateSafe()
+		} else if (typeof form.validate === 'function') {
+			// 兼容旧版 BaseForm：通过 resolve，不通过 reject
+			try {
+				await form.validate()
+			} catch {
+				valid = false
+			}
+		}
+		if (!valid) return
+	}
+	emit('search', form?.getFormData())
 }
 
 /**
@@ -229,6 +307,38 @@ function handleLimit(): void {
 	}
 }
 
+/** 值是否已填写：空串 / null / undefined / 空数组视为空，其余（含 0、false）视为已填 */
+function isFilledValue(val: unknown): boolean {
+	if (val === '' || val === null || val === undefined) return false
+	if (Array.isArray(val)) return val.length > 0
+	return true
+}
+
+/** 两个筛选项取值是否相同（数组按元素浅比较，覆盖多选字段） */
+function isSameValue(a: unknown, b: unknown): boolean {
+	if (Array.isArray(a) && Array.isArray(b)) {
+		return a.length === b.length && a.every((item, index) => item === b[index])
+	}
+	return a === b
+}
+
+/**
+ * 折叠区（limit 之后的字段）已改动项数量：有值且与 schema 默认值不同才算改动
+ * 基于 BaseForm 的 v-model 回写数据计算（formData 与表单实时同步），不依赖外部 useForm
+ */
+const hiddenDirtyCount = computed(() => {
+	if (!props.showLimit || props.limit <= 0 || props.schema.length <= props.limit) return 0
+	return props.schema.slice(props.limit).filter((item) => {
+		const prop = item?.formItemProp?.prop
+		if (typeof prop !== 'string' || !prop) return false
+		const current = formData.value[prop]
+		if (!isFilledValue(current)) return false
+		const defaultValue = item.formItemProp?.value
+		// 默认值也是空值时，只要已填写就算改动
+		return isFilledValue(defaultValue) ? !isSameValue(current, defaultValue) : true
+	}).length
+})
+
 // 对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用）
 defineExpose({ handleSearch, handleReset, handleLimit, refreshSchemaList })
 </script>
@@ -242,7 +352,25 @@ defineExpose({ handleSearch, handleReset, handleLimit, refreshSchemaList })
 }
 /* 「展开」文字与右侧箭头留出间距（参照示例项目 pdca/hr-performance-front） */
 .expand-text {
+	position: relative;
 	display: inline-block;
 	margin-right: 6px;
+}
+/* 折叠区脏值角标：定位在「展开」文字右上角，避免额外占位影响按钮宽度 */
+.hidden-dirty-badge {
+	position: absolute;
+	top: -5px;
+	right: -5px;
+	transform: translate(50%, -50%);
+	box-sizing: border-box;
+	min-width: 16px;
+	height: 16px;
+	line-height: 16px;
+	padding: 0 3px;
+	text-align: center;
+	border-radius: 8px;
+	background-color: #f56c6c;
+	color: #fff;
+	font-size: 11px;
 }
 </style>

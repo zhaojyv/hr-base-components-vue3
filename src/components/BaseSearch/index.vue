@@ -130,9 +130,12 @@ async function handleSearch(query: string): Promise<void> {
 	}
 
 	try {
-		const response = (await props.api(params)) as { contents?: SearchOption[] }
+		const response = (await props.api(params)) as {
+			contents?: SearchOption[]
+			data?: SearchOption[]
+		}
 		if (seq !== searchSeq) return
-		options.value = response.contents || []
+		options.value = response.contents || response.data || []
 	} catch (error) {
 		if (seq === searchSeq) {
 			console.error('搜索接口调用失败:', error)

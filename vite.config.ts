@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import dts from 'vite-plugin-dts'
+import { createSvgIconsPlugin } from 'vite-plugin-svg-icons'
 import path from 'node:path'
 
 /** 汇总按需产物中的全部组件 CSS 为整包 dist/style.css；并为无样式组件补齐空 CSS，保证组件级样式路径恒存在 */
@@ -17,7 +18,9 @@ function aggregateCssPlugin(): Plugin {
 			const cssSources: string[] = []
 			for (const [, asset] of Object.entries(bundle)) {
 				if (asset.type === 'asset' && asset.fileName.endsWith('.css') && asset.fileName !== 'style.css') {
-					cssSources.push(typeof asset.source === 'string' ? asset.source : Buffer.from(asset.source).toString())
+					cssSources.push(
+						typeof asset.source === 'string' ? asset.source : Buffer.from(asset.source).toString()
+					)
 				}
 			}
 			for (const dir of componentDirs) {
@@ -52,6 +55,13 @@ function aggregateCssPlugin(): Plugin {
 export default defineConfig({
 	plugins: [
 		vue(),
+		// SVG sprite：src/assets/svg 下的图标生成 symbol（id 为 icon-[name]），供 BaseIcon 使用
+		createSvgIconsPlugin({
+			iconDirs: [path.resolve(import.meta.dirname, 'src/assets/svg')],
+			symbolId: 'icon-[name]',
+			inject: 'body-last',
+			customDomId: '__svg__icons__dom__'
+		}),
 		dts({
 			tsconfigPath: './tsconfig.json',
 			rollupTypes: false,
@@ -84,14 +94,30 @@ export default defineConfig({
 		lib: {
 			entry: {
 				index: path.resolve(import.meta.dirname, 'src/index.ts'),
-				resolver: path.resolve(import.meta.dirname, 'src/resolver.ts')
+				resolver: path.resolve(import.meta.dirname, 'src/resolver.ts'),
+				// 可选入口：宿主导入后向 body 注入内置图标 sprite（BaseIcon 直接可用）
+				'svg-icons': path.resolve(import.meta.dirname, 'src/svg-icons.ts'),
+				// 独立预览入口：重依赖不进入主入口组件图，未使用预览的宿主无需安装
+				preview: path.resolve(import.meta.dirname, 'src/preview.ts')
 			},
 			formats: ['es']
 		},
 		// 按 chunk 输出 CSS，配合 preserveModules 实现组件级样式按需引入
 		cssCodeSplit: true,
 		rollupOptions: {
-			external: ['vue', 'element-plus', '@element-plus/icons-vue', 'dayjs'],
+			external: (id: string) =>
+				[
+					'vue',
+					'element-plus',
+					'@element-plus/icons-vue',
+					'dayjs',
+					'vue-router',
+					'@js-preview/docx',
+					'@js-preview/excel',
+					'@js-preview/pdf',
+					'pdf-vue3',
+					'xgplayer'
+				].some((dep) => id === dep || id.startsWith(`${dep}/`)),
 			output: {
 				exports: 'named',
 				// 每个模块独立产物（目录结构与 src 对齐），消费端可按需 tree-shaking

@@ -79,7 +79,8 @@ function formatInput(event: string | number | null | undefined): string {
 	num = num.replace('.', '$#$')
 	num = num.replace(/\./g, '')
 	num = num.replace('$#$', '.')
-	num = num.replace(/^(0(\d)+|\.)/g, '$2')
+	num = num.replace(/^\./g, '0.')
+	num = num.replace(/^0+(?=\d)/g, '')
 
 	const list = num.split('.')
 	if (list.length > 0) {

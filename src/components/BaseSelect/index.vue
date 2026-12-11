@@ -11,6 +11,8 @@
 	<el-select
 		v-model="currentData"
 		:multiple="multiple"
+		:collapse-tags="collapseTags"
+		:multiple-limit="multipleLimit"
 		:placeholder="placeholder"
 		:disabled="disabled"
 		:clearable="clearable"
@@ -52,6 +54,16 @@ const props = defineProps({
 	multiple: {
 		type: Boolean,
 		default: false
+	},
+	/** 多选时是否将选中值按文字形式展示 */
+	collapseTags: {
+		type: Boolean,
+		default: false
+	},
+	/** 多选时最多可选数量，0 表示不限制 */
+	multipleLimit: {
+		type: Number,
+		default: 0
 	},
 	disabled: {
 		type: Boolean,

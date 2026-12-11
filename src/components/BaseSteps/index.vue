@@ -20,6 +20,12 @@
 					{{ index + 1 }}
 				</div>
 				<div class="step-title">{{ item.title }}</div>
+				<div
+					v-if="item.desc"
+					class="step-desc"
+				>
+					{{ item.desc }}
+				</div>
 			</div>
 		</div>
 	</div>
@@ -34,6 +40,8 @@ defineOptions({ name: 'BaseSteps' })
 interface BaseStepItem {
 	/** 步骤标题 */
 	title?: string
+	/** 步骤描述（可选，展示在标题下方） */
+	desc?: string
 	[key: string]: unknown
 }
 
@@ -96,6 +104,12 @@ watch(
 			.step-title {
 				text-align: center;
 			}
+			.step-desc {
+				margin-top: 2px;
+				font-size: 10px;
+				color: #90979e;
+				text-align: center;
+			}
 			&:last-child {
 				&::after {
 					content: '';
@@ -105,10 +119,10 @@ watch(
 		}
 		.active {
 			.step-icon {
-				color: $color-primary;
+				color: var(--el-color-primary);
 			}
 			.step-title {
-				color: $color-primary;
+				color: var(--el-color-primary);
 			}
 		}
 		.lineActive {
@@ -119,7 +133,7 @@ watch(
 				left: 100%;
 				width: 1000000px;
 				height: 2px;
-				background-color: $color-primary;
+				background-color: var(--el-color-primary);
 				transform: translateY(-50%);
 			}
 		}
