@@ -74,6 +74,10 @@ const componentSidebar = [
 			{ text: 'BaseStatPanel 统计面板', link: '/components/BaseStatPanel' },
 			{ text: 'BasePreview 文件预览', link: '/components/BasePreview' }
 		]
+	},
+	{
+		text: 'Hooks',
+		items: [{ text: 'Hooks 工具', link: '/hooks/' }]
 	}
 ]
 
@@ -101,7 +105,8 @@ export default defineConfig({
 			{ text: 'GitHub', link: 'https://github.com/zhaojyv/hr-base-components-vue3' }
 		],
 		sidebar: {
-			'/components/': componentSidebar
+			'/components/': componentSidebar,
+			'/hooks/': componentSidebar
 		},
 		outline: { level: [2, 3], label: '本页目录' },
 		docFooter: { prev: '上一篇', next: '下一篇' },

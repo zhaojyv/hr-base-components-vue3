@@ -10,6 +10,7 @@ import type { BaseComponentsOptions } from './types/adapters'
 export * from './types/adapters'
 export { setBaseAdapters } from './config'
 export * from './components'
+export * from './hooks'
 export * from './utils/permission'
 
 // 组件配套类型（宿主按需导入：表单 schema、班次选项等）

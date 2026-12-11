@@ -246,6 +246,23 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 
 > 注：BaseSearch 需配合 `v-model` 使用（选中值由 `modelValue` 单向驱动）。
 
+## Hooks 工具
+
+组件库同时导出通用 hooks，可从包根具名导入：
+
+| Hook | 说明 |
+| --- | --- |
+| `useDialog` | 命令式弹窗：组件挂载到独立应用、按 id 管理实例、关闭自动卸载；返回 `showDialog` / `createDialog`（`creatDialog` 兼容拼写）/ `closeDialog` |
+| `useValidator` | Element Plus 兼容的表单校验规则集：必填、数字、手机号、邮箱、身份证、车牌、价格等 |
+| `useDebounce` | 防抖：返回 `{ debounce }`，每个包装函数独立计时、带 `cancel`，作用域销毁自动取消 |
+| `useThrottle` | 节流：返回 `{ throttle }`，同一时间窗口只执行一次，作用域销毁自动清理定时器 |
+
+```ts
+import { useDialog, useValidator, useDebounce, useThrottle } from 'hr-base-components-vue3'
+```
+
+完整用法见文档站「Hooks」分组。
+
 ## 组件文档站（VitePress）
 
 `docs/` 目录同时是 VitePress 文档源：每个组件对应独立路由（如 `/components/BaseTable`），侧边栏按分类导航，支持本地搜索与上一篇 / 下一篇跳转。组件总览路由为 `/components/`。
