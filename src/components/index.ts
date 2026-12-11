@@ -34,6 +34,7 @@ import BaseTableSearch from './BaseTableSearch/index.vue'
 import BaseText from './BaseText/index.vue'
 import BaseTimeRecordCell from './BaseTimeRecordCell/index.vue'
 import BaseTip from './BaseTip/index.vue'
+import BaseTitle from './BaseTitle/index.vue'
 import BaseUnitSearch from './BaseUnitSearch/index.vue'
 
 /** 组件名 → 组件映射（install 时遍历全局注册） */
@@ -69,6 +70,7 @@ export const components: Record<string, Component> = {
 	BaseText,
 	BaseTimeRecordCell,
 	BaseTip,
+	BaseTitle,
 	BaseUnitSearch
 }
 
@@ -104,5 +106,6 @@ export {
 	BaseText,
 	BaseTimeRecordCell,
 	BaseTip,
+	BaseTitle,
 	BaseUnitSearch
 }

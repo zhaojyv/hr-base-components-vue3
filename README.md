@@ -1,13 +1,13 @@
 # hr-base-components-vue3
 
-Vue 3 + Element Plus 的通用基础组件库，提供 33 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
+Vue 3 + Element Plus 的通用基础组件库，提供 34 个 `Base*` 组件，用于统一后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。
 
 组件库不包含任何业务接口、Pinia store 或权限数据：组织树、解密、模糊查询等业务能力统一通过**适配器（adapters）**由宿主项目注入；按钮级权限由宿主把权限树传入 `BaseAuth` 完成匹配，因此可以被多个项目复用。
 
 ## 特性
 
 - **Vue 3 + Element Plus**：全部组件为 `script setup` + TypeScript 实现，模板、样式与 Element Plus 2.x 对齐。
-- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 32 个组件（`BasePreview` 为预览工具，通过 `hr-base-components-vue3/preview` 的 `createPreview` 导入），也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
+- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 33 个组件（`BasePreview` 为预览工具，通过 `hr-base-components-vue3/preview` 的 `createPreview` 导入），也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
 - **按需产物 + 自动导入**：`preserveModules` 构建，每组件独立模块与独立 CSS，具名导入支持 tree-shaking；内置 `unplugin-vue-components` 解析器，模板中直接写 `<BaseXxx>` 即可按需引入。
 - **适配器注入解耦**：9 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询 / 单位查询，库内不写死接口地址与数据结构之外的宿主依赖。
 - **未注入时安全降级**：缺失适配器只打印 `console.warn` 并展示空数据或隐藏内容，不抛错、不阻塞页面渲染。
@@ -241,6 +241,7 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 | [BaseText](docs/components/BaseText.md) | 单行滚动文字，内容超宽时自动滚动 |
 | [BaseTimeRecordCell](docs/components/BaseTimeRecordCell.md) | 打卡时间单元格，展示打卡时间段及缺卡、迟到、早退标记 |
 | [BaseTip](docs/components/BaseTip.md) | 通用提示条，白底加粗文案容器，内容由默认插槽传入 |
+| [BaseTitle](docs/components/BaseTitle.md) | 区块标题栏，色块/图标 + 标题 + 操作区 |
 | [BaseUnitSearch](docs/components/BaseUnitSearch.md) | 单位选择，适配器取数，支持远程模糊搜索 |
 
 > 注：BaseSearch 需配合 `v-model` 使用（选中值由 `modelValue` 单向驱动）。

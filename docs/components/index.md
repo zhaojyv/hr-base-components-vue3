@@ -1,6 +1,6 @@
 # 组件总览
 
-hr-base-components-vue3 提供 33 个 `Base*` 组件，覆盖后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。点击组件名进入对应文档（路由：`/components/<组件名>`）。
+hr-base-components-vue3 提供 34 个 `Base*` 组件，覆盖后台系统的页面容器、搜索表单、表格、组织树、权限按钮等常见场景。点击组件名进入对应文档（路由：`/components/<组件名>`）。
 
 ## 布局与容器
 
@@ -15,6 +15,7 @@ hr-base-components-vue3 提供 33 个 `Base*` 组件，覆盖后台系统的页�
 | [BaseCard](./BaseCard.md)     | 卡片容器，白底统一内边距，可选操作区    |
 | [BaseDialog](./BaseDialog.md) | 通用弹窗，支持标题 / 底部插槽与内容滚动 |
 | [BaseText](./BaseText.md)     | 单行滚动文字，内容超宽时自动滚动        |
+| [BaseTitle](./BaseTitle.md)   | 区块标题栏，色块/图标 + 标题 + 操作区   |
 
 ## 表单与搜索
 

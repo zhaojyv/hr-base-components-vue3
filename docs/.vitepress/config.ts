@@ -20,7 +20,8 @@ const componentSidebar = [
 			{ text: 'BaseIcon 图标', link: '/components/BaseIcon' },
 			{ text: 'BaseCard 卡片容器', link: '/components/BaseCard' },
 			{ text: 'BaseDialog 通用弹窗', link: '/components/BaseDialog' },
-			{ text: 'BaseText 滚动文字', link: '/components/BaseText' }
+			{ text: 'BaseText 滚动文字', link: '/components/BaseText' },
+			{ text: 'BaseTitle 区块标题', link: '/components/BaseTitle' }
 		]
 	},
 	{
@@ -79,7 +80,7 @@ export default defineConfig({
 	base: '/hr-base-components-vue3/',
 	lang: 'zh-CN',
 	title: 'hr-base-components-vue3',
-	description: 'Vue 3 + Element Plus 通用基础组件库（33 个 Base* 组件）',
+	description: 'Vue 3 + Element Plus 通用基础组件库（34 个 Base* 组件）',
 	lastUpdated: true,
 	themeConfig: {
 		nav: [
