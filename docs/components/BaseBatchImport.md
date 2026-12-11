@@ -2,6 +2,19 @@
 
 弹框式批量导入：触发按钮 → 选择文件（大小 / 类型校验）→ 调用导入接口 → 结果弹框（成功/失败统计 + 失败明细）。可选「下载模板」并自动解析文件名。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseBatchImport
+			:import-api="mockImportApi"
+			:template-api="mockTemplateApi"
+			template-name="演示导入模板.xlsx"
+		/>
+		<div class="demo-tip">点击「批量导入」打开弹框：可下载模板、选择 Excel 文件后调用 mock 导入接口，返回部分成功结果。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -118,3 +131,7 @@ interface ImportResponse {
 - 导入接口返回的 `detailList` 中成功与失败行都可能返回，结果弹框只展示 `success === false` 的行；
 - 组件不持有列表数据，导入后在 `success` 事件里刷新表格；
 - 下载模板时后端返回错误 JSON 会被识别并提示「模板下载失败」。
+
+<script setup lang="ts">
+import { mockImportApi, mockTemplateApi } from '../.vitepress/theme/mock'
+</script>

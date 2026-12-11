@@ -2,6 +2,15 @@
 
 列表单元格组件：展示班次时间段（`HH:mm - 次日? HH:mm`），供日出勤、试工转正等列表复用。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseShiftTimeCell :list="shiftTimeList" />
+		<div class="demo-tip">依次为普通班次、跨天班次（22:00 - 次日 06:00）与起止时间缺失（显示占位 -）</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -43,3 +52,12 @@ const columns = [{ label: '班次时间', prop: 'shiftTime', slot: true }]
 
 - 时间段可直接传接口原始对象，未使用的字段原样忽略；
 - 时间为空串 / `null` 时按缺失处理，不做非法日期兜底，请确保传入可被 dayjs 解析的时间串。
+
+<script setup lang="ts">
+/** 班次时间段：普通、跨天与起止时间缺失三种情况 */
+const shiftTimeList = [
+	{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:00:00' },
+	{ startTime: '2026-12-01 22:00:00', endTime: '2026-12-02 06:00:00' },
+	{ startTime: '', endTime: '' }
+]
+</script>

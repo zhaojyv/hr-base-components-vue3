@@ -2,6 +2,15 @@
 
 自包含的组织架构树：输入框触发器 + 弹窗选择，支持多选 / 单选、关键字过滤与已选回填。数据首选适配器 `getUserOrgTree`（权限树），无效时自动降级到 `belongOrgTree`（所属单位树）。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseOrgTree @tree-submit="handleOrgSubmit" />
+		<div class="demo-tip">已选组织：{{ orgTip }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -98,3 +107,13 @@ app.use(BaseComponentsVue3, {
 - 组织树加载失败（接口异常）时额外 `ElMessage.error('加载组织架构数据失败')`；
 - 清空输入框会抛出空 `treeSubmit`，父级需按此重置查询条件；弹窗内「清空已选项」按钮只清空勾选状态，不抛事件，需确认后才生效；
 - 单选模式基于「点击时保留当前节点」实现，程序化回填多个编码时以最后一次勾选为准。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const orgTip = ref('（未选择）')
+
+function handleOrgSubmit(payload: { codes: string[]; names: string }): void {
+	orgTip.value = payload.codes.length ? `${payload.names}（${payload.codes.join('、')}）` : '（未选择）'
+}
+</script>

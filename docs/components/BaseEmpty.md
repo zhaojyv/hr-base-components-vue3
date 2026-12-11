@@ -2,6 +2,24 @@
 
 基于 `el-empty` 的统一空态组件，使用内置空态图片与统一描述文案。BaseTable 的表体空态即使用本组件。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div class="demo-col">
+				<BaseEmpty />
+			</div>
+			<div class="demo-col">
+				<BaseEmpty description="暂无打卡记录" :size="120">
+					<el-button type="primary" size="small">去补卡</el-button>
+				</BaseEmpty>
+			</div>
+		</div>
+		<div class="demo-tip">左侧为默认空态（暂无数据 / 160px）；右侧自定义描述与图片尺寸，并在空态下方通过默认插槽追加操作按钮。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue

@@ -2,6 +2,44 @@
 
 基于 `el-dialog` 的通用弹窗：支持 v-model 控制显隐、自定义标题 / 底部插槽、内容区内置滚动容器；默认提供「关闭 / 确定」按钮，也可完全接管底部操作。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-button
+			type="primary"
+			@click="visible = true"
+		>
+			打开弹窗
+		</el-button>
+		<BaseDialog
+			v-model="visible"
+			title="编辑班次"
+			width="540px"
+			:confirm="handleConfirm"
+		>
+			<el-form label-width="80px">
+				<el-form-item label="班次名称">
+					<el-input v-model="form.name" />
+				</el-form-item>
+				<el-form-item label="适用部门">
+					<el-select v-model="form.dept">
+						<el-option
+							label="人力资源部"
+							value="人力资源部"
+						/>
+						<el-option
+							label="研发中心"
+							value="研发中心"
+						/>
+					</el-select>
+				</el-form-item>
+			</el-form>
+		</BaseDialog>
+		<div class="demo-tip">点击按钮打开弹窗；「确定」走 confirm 回调（模拟异步保存后关闭），「关闭」与右上角关闭走默认关闭流程。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -80,3 +118,16 @@ async function handleConfirm(done: () => void) {
 - 标题栏背景色跟随 `--el-color-primary` 主题变量，关闭按钮自适应为白色；
 - 内容区高度按窗口高度自适应（窗口高度 - 头部与底部占位，最小 200px），监听窗口 resize 实时重算；
 - 未传 `footer` 插槽且 `showClose` / `showConfirm` 都为 `false` 时不渲染底栏。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const visible = ref(false)
+const form = ref({ name: '早班 08:00-17:00', dept: '人力资源部' })
+
+/** 模拟异步保存：完成后再调用 done 关闭弹窗 */
+async function handleConfirm(done: () => void) {
+	await new Promise((resolve) => setTimeout(resolve, 300))
+	done()
+}
+</script>

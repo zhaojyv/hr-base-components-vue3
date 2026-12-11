@@ -2,6 +2,20 @@
 
 统一页面内边距与纵向弹性布局的容器组件。典型页面结构：`BasePage` 内依次放 `BaseTableSearch`（搜索区）与 `BaseTable`（表格区），搜索区固定高度、表格区自动占满剩余高度。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="height: 300px; background: #f5f7fa">
+			<BasePage>
+				<BaseTip>页面容器统一内边距与纵向弹性布局：上方提示区固定高度，下方内容区自动占满剩余高度。</BaseTip>
+				<div class="BaseTable">内容区（模拟表格区，对应内部 .BaseTable）：白底、可滚动，自动占满剩余高度。</div>
+			</BasePage>
+		</div>
+		<div class="demo-tip">BasePage 根节点高度 100%，需放在有确定高度的父容器内；灰色底为父容器背景，可见统一内边距 10px。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue

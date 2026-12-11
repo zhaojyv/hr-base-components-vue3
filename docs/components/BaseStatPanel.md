@@ -2,6 +2,20 @@
 
 顶部统计面板：传入统计接口 `api`、查询参数 `params` 与统计项定义 `items`，组件内完成取数、竞态防护、数值格式化与展示；在查询 / 重置 / 下钻等时机通过 `ref.refresh()` 刷新。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseStatPanel
+			ref="panelRef"
+			:api="mockStatApi"
+			:params="{ month: '2026-12' }"
+			:items="statItems"
+		/>
+		<div class="demo-tip">挂载后调用 refresh() 取数：总人数 128、达标率 93.75%、异常人数 7</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -103,3 +117,22 @@ const titleColor = '#909399'
 - 数值格式化：整数原样展示、小数保留两位、空值显示 `-`；空值时后缀一并隐藏（避免「- %」）；
 - 接口失败（`status !== 0` 或请求异常）由组件内 `ElMessage` 提示；
 - 组件挂载后不会自动请求，请在首次查询时机调用 `refresh()`。
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { mockStatApi } from '../.vitepress/theme/mock'
+
+/** 统计项：suffix 后缀、danger 异常色、valueColor / titleColor 单项颜色 */
+const statItems = [
+	{ title: '总人数', field: 'totalCount', valueColor: '#409eff' },
+	{ title: '达标率', field: 'passRate', suffix: '%', titleColor: '#909399' },
+	{ title: '异常人数', field: 'abnormalCount', danger: true }
+]
+
+const panelRef = ref()
+
+// 组件挂载后不会自动请求：ClientOnly 内组件渲染完成（ref 赋值）后调用 refresh() 完成首次取数
+watch(panelRef, (instance) => {
+	instance?.refresh()
+})
+</script>

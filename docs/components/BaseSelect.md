@@ -2,6 +2,29 @@
 
 基于 `el-select` 的下拉组件：支持单选 / 多选、自定义 label / value 字段、选项级禁用，选中后额外抛出 `select` 事件（携带选中项对象）。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div class="demo-col">
+				<BaseSelect v-model="status" :options="statusOptions" placeholder="单选：请选择状态" />
+			</div>
+			<div class="demo-col">
+				<BaseSelect
+					v-model="statusList"
+					:options="statusOptions"
+					multiple
+					collapse-tags
+					:multiple-limit="2"
+					placeholder="多选：最多 2 项"
+				/>
+			</div>
+		</div>
+		<div class="demo-tip">单选：{{ status || '未选择' }}｜多选：{{ statusList.join('、') || '未选择' }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -56,3 +79,16 @@ const options = [
 - 组件宽度固定 `100%`，适合放在表单项或搜索栏中；
 - `select` 事件在 `update:modelValue` 之后触发，可用于联动加载下级数据；
 - 单选清空时 `value` 为空串或 `undefined`（由 `el-select` change 值决定），`selected` 为 `[]`。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const status = ref<string | number>('')
+const statusList = ref<Array<string | number>>([])
+const statusOptions = [
+	{ label: '在职', value: 1 },
+	{ label: '离职', value: 2 },
+	{ label: '休假', value: 3 },
+	{ label: '试用', value: 4 }
+]
+</script>

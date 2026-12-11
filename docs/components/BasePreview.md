@@ -2,6 +2,8 @@
 
 文件在线预览工具：按文件类型动态挂载对应预览弹窗，支持图片、PDF（整篇 / 分页）、Word（docx）、Excel（xlsx）、视频（mp4）与 iframe 内嵌；暂不支持的类型引导下载查看。预览重依赖不进入主入口组件图，通过独立入口 `hr-base-components-vue3/preview` 使用，由宿主安装对应预览库。
 
+> 在线预览：BasePreview 依赖 PDF/Word/Excel/视频预览库，文档站不内置，请按下方示例在业务项目中接入。
+
 ## 基础用法
 
 ```ts

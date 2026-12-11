@@ -2,6 +2,24 @@
 
 schema 驱动的详情展示组件：按 `schema` 渲染 `el-descriptions`，字段值取自 `form`，支持字段级隐藏、透传属性与同名插槽自定义渲染；无字段时展示 `BaseEmpty` 空态。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseDetail
+			:schema="detailSchema"
+			:form="detailForm"
+			:column="2"
+		>
+			<!-- 同名插槽替换字段值的默认渲染 -->
+			<template #staffName="{ form }">
+				<el-tag>{{ form.staffName }}</el-tag>
+			</template>
+		</BaseDetail>
+		<div class="demo-tip">staffName 使用同名插槽渲染为 el-tag，其余字段按 schema 默认渲染</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -55,3 +73,18 @@ const schema = [
 
 - 字段值沿用 `form[prop] || '-'` 语义：`0`、`false`、空串同样显示 `-`，需要展示这些值时请用同名插槽自行渲染；
 - `schema` 为空或全部字段 `hidden` 时展示 `BaseEmpty`（文案「暂无数据」）。
+
+<script setup lang="ts">
+const detailForm = {
+	staffCode: 'A001',
+	staffName: '张三',
+	deptName: '研发部',
+	entryDate: '2026-03-01'
+}
+const detailSchema = [
+	{ prop: 'staffCode', label: '工号' },
+	{ prop: 'staffName', label: '姓名' },
+	{ prop: 'deptName', label: '部门' },
+	{ prop: 'entryDate', label: '入职日期' }
+]
+</script>

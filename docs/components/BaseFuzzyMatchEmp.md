@@ -2,6 +2,19 @@
 
 远程搜索下拉：按工号、姓名模糊查询在职员工。数据来自适配器 `fuzzyMatch`，未注入时打印警告并展示空选项。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseFuzzyMatchEmp
+			v-model="empCode"
+			:params="{ companyId: 1 }"
+			placeholder="输入姓名关键字，如「张」"
+		/>
+		<div class="demo-tip">当前选中工号：{{ empCode || '未选择' }}（适配器 fuzzyMatch 已 mock，输入「张」可查到张三）</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -70,3 +83,9 @@ app.use(BaseComponentsVue3, {
 - 选中值只存工号（`update:modelValue`），编辑回显时若选项中无对应项，下拉框只显示原始工号值，不会自动拼出「工号-姓名」文案；
 - 选项行上的 `disabled` 字段可禁用该员工；
 - 输入超过 1000ms 无变化才发请求，连续输入期间不会请求接口。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const empCode = ref('')
+</script>

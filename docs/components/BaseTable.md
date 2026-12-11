@@ -2,6 +2,44 @@
 
 `columns` 驱动的表格组件：列配置支持多级表头、索引列、自定义渲染、formatter、必填星号、行内预警与具名插槽；传入 `api` 时内置分页与请求防乱序，不传时只展示 `data`（无分页）；可选列显隐设置与工具栏插槽。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTable
+			ref="tableRef"
+			:api="mockTableApi"
+			:columns="columns"
+			:setting="setting"
+			storage-key="docs-demo-table"
+			show-selection
+			show-columns-setting
+			@select="handleSelect"
+			@select-all="handleSelectAll"
+		>
+			<template #toolbar>
+				<el-button
+					type="primary"
+					plain
+					@click="tableRef?.refresh()"
+				>
+					刷新数据
+				</el-button>
+			</template>
+			<template #operate="{ row }">
+				<el-button
+					link
+					type="primary"
+					@click="handleView(row)"
+				>
+					查看
+				</el-button>
+			</template>
+		</BaseTable>
+		<div class="demo-tip">已选 {{ selectionCount }} 行；工具栏可刷新数据，右侧「设置显示列」可调整列显隐。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -137,3 +175,45 @@ const columns = [
 - 内置空态为 `BaseEmpty`（文案「暂无数据」）；
 - 行无唯一主键时传 `:row-key="''"`，按对象引用识别行；
 - 启用列设置（`showColumnsSetting`）时建议同时传入稳定的 `storageKey`：未传时抽屉确认结果会被 `columns` / `setting` 变化触发的重算覆盖，且不持久化。
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { mockTableApi } from '../.vitepress/theme/mock'
+
+const tableRef = ref()
+const selectionCount = ref(0)
+
+const columns = [
+	{ type: 'index', label: '序号' },
+	{ prop: 'staffCode', label: '工号' },
+	{ prop: 'staffName', label: '姓名' },
+	{ prop: 'deptName', label: '部门', minWidth: 160 },
+	{
+		prop: 'status',
+		label: '状态',
+		formatter: (row: unknown, col: unknown, value: unknown) => (value === 1 ? '在职' : '离职')
+	},
+	{ prop: 'operate', label: '操作', slot: true, fixed: 'right', width: 140 }
+]
+
+const setting = {
+	simple: ['staffCode', 'staffName'],
+	default: ['staffCode', 'staffName', 'deptName', 'status', 'operate']
+}
+
+function handleSelect(selection: unknown[]): void {
+	selectionCount.value = selection.length
+}
+
+function handleSelectAll(selection: unknown[]): void {
+	selectionCount.value = selection.length
+}
+
+function handleView(row: Record<string, unknown>): void {
+	ElMessage.success(`查看：${row.staffName}`)
+}
+
+// ClientOnly 在挂载后的下一轮才渲染内容，组件实例就绪后再触发首屏取数
+watch(tableRef, (instance) => instance?.refresh())
+</script>

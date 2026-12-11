@@ -2,6 +2,15 @@
 
 公司组织树选择组件：输入框触发弹窗，勾选部门后通过 v-model 回传部门主键数组。公司节点自动置为不可选，只能选到部门。数据来自适配器 `getCompanyTree`。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseCompanyTree v-model="orgCodes" @tree-submit="handleCompanySubmit" />
+		<div class="demo-tip">已选部门：{{ companyTip }}；v-model 主键：{{ orgCodes.join('、') || '（空）' }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -74,3 +83,14 @@ app.use(BaseComponentsVue3, {
 - 已知限制：用 `v-model` 预置主键数组时，打开弹窗会恢复勾选状态，但输入框名称文案不会反填，需用户确认后才显示名称；
 - 每次打开弹窗都会重新请求组织树；适配器缺失时弹窗展示空树并打印警告，不抛错；
 - 页面重置时建议调用 `ref.clearTree()` 并同步清空外部 v-model。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const orgCodes = ref<string[]>([])
+const companyTip = ref('（未选择）')
+
+function handleCompanySubmit(payload: { codes: string[]; names: string }): void {
+	companyTip.value = payload.codes.length ? `${payload.names}（${payload.codes.join('、')}）` : '（未选择）'
+}
+</script>

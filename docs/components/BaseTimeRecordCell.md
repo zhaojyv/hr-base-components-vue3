@@ -2,6 +2,15 @@
 
 列表单元格组件：展示打卡时间段，并按标记追加「缺卡 / 迟到 / 早退」红色状态文字，供日出勤、试工转正等列表复用。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTimeRecordCell :list="recordList" />
+		<div class="demo-tip">依次为正常打卡、迟到早退、跨天与上班缺卡（状态文字为红色）</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -58,3 +67,13 @@
 
 - 状态字段为任意真值即显示对应标记（接口常用 `1` / `true`）；
 - 时间串需可被 dayjs 解析，否则格式化为 `Invalid Date`。
+
+<script setup lang="ts">
+/** 打卡时间段：正常、迟到/早退、跨天与上班缺卡四种情况 */
+const recordList = [
+	{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:00:00' },
+	{ startTime: '2026-12-01 08:32:00', endTime: '2026-12-01 16:40:00', lateStatus: 1, leaveEarlyStatus: 1 },
+	{ startTime: '2026-12-01 22:00:00', endTime: '2026-12-02 06:00:00' },
+	{ startTime: '', endTime: '2026-12-01 17:00:00', missInCardStatus: 1 }
+]
+</script>

@@ -2,6 +2,15 @@
 
 schema 驱动的动态表单：三层配置（根级 / `formItemProp` / `componentProp`）+ 组件白名单 + 栅格布局，支持行内模式、只读/禁用、具名插槽替换控件、动态增删表单项与校验方法。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseForm v-model="formData" :schema="formSchema" :col="{ xs: 24, md: 8 }" label-width="80px" />
+		<div class="demo-tip">表单数据：{{ formText }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -172,3 +181,34 @@ interface BaseFormSchema {
 - 外部 `modelValue` / `form` 变化按「只增改不删除」合并进内部数据；
 - schema 深度监听：修改父级 schema 数组会同步表单项集合，但已输入的值不会被默认值覆盖；
 - `editSchema` / `addSchema` / `removeSchema` 操作的是内部 schemaList 副本，不会反向修改父级传入的数组。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+const formData = ref<Record<string, unknown>>({ name: '', status: 1, entryDate: '' })
+
+const formSchema = [
+	{
+		component: 'Input',
+		formItemProp: { prop: 'name', label: '姓名', value: '' },
+		componentProp: { placeholder: '请输入姓名', maxlength: 20 }
+	},
+	{
+		component: 'Select',
+		formItemProp: { prop: 'status', label: '状态' },
+		componentProp: {
+			options: [
+				{ label: '在职', value: 1 },
+				{ label: '离职', value: 2 }
+			]
+		}
+	},
+	{
+		component: 'DatePicker',
+		formItemProp: { prop: 'entryDate', label: '入职日期' },
+		componentProp: { type: 'date', valueFormat: 'YYYY-MM-DD', placeholder: '请选择日期' }
+	}
+]
+
+const formText = computed(() => JSON.stringify(formData.value))
+</script>

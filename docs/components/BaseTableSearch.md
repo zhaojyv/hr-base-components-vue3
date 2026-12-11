@@ -2,6 +2,17 @@
 
 schema 驱动的搜索区：内部组合 [BaseForm](./BaseForm.md)（栅格表单）+ 查询 / 重置按钮，可选「展开 / 收起」折叠与额外按钮插槽。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTableSearch v-model="searchData" :schema="searchSchema" show-limit :limit="3" @search="handleSearch">
+			<el-button>导出</el-button>
+		</BaseTableSearch>
+		<div class="demo-tip">查询参数：{{ searchTip }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -95,3 +106,34 @@ const schema = [
 - `isCol` 为存量契约，当前不影响渲染；
 - 查询 / 重置按钮可通过 `confirm` / `reset` 隐藏、通过 `confirmText` / `resetText` 改写文案；
 - `class` / `style` 留在根容器，其余透传属性（如 `size`、`label-position`）交给内部 BaseForm 表单；
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const searchData = ref<Record<string, unknown>>({ staffCode: 'E001', status: 1 })
+const searchTip = ref('尚未查询')
+
+const searchSchema = [
+	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' } },
+	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } },
+	{
+		component: 'Select',
+		formItemProp: { prop: 'status', label: '状态' },
+		componentProp: {
+			options: [
+				{ label: '在职', value: 1 },
+				{ label: '离职', value: 2 }
+			]
+		}
+	},
+	{
+		component: 'DatePicker',
+		formItemProp: { prop: 'date', label: '日期' },
+		componentProp: { type: 'date', valueFormat: 'YYYY-MM-DD' }
+	}
+]
+
+function handleSearch(data: Record<string, unknown> | undefined): void {
+	searchTip.value = JSON.stringify(data ?? {})
+}
+</script>

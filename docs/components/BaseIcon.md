@@ -2,6 +2,28 @@
 
 SVG 图标组件：基于宿主注入的 svg sprite，按 `#icon-{icon}` 引用符号；`icon` 为 http / mailto / tel 外链时改用 mask 着色展示。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<BaseIcon icon="PDF" :size="28" />
+			<BaseIcon icon="WORD" :size="28" />
+			<BaseIcon icon="EXCEL" :size="28" />
+			<BaseIcon icon="PPT" :size="28" />
+			<BaseIcon icon="IMAGE" :size="28" />
+			<BaseIcon icon="ACC" :size="28" />
+		</div>
+		<div class="demo-row" style="margin-top: 12px">
+			<BaseIcon icon="PDF" color="#f56c6c" :size="20" />
+			<BaseIcon icon="PDF" color="#409eff" :size="32" />
+			<BaseIcon icon="book" color="#67c23a" :size="20" />
+			<span>同一图标支持自定义颜色与尺寸</span>
+		</div>
+		<div class="demo-tip">以上为库内置图标（src/assets/svg），通过宿主注入的 sprite 渲染；外链图标改用 mask 着色。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue

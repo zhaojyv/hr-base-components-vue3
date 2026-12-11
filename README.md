@@ -252,6 +252,8 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 
 在线地址（GitHub Pages，推送 `main` 或手动触发 `Deploy Docs` 工作流后自动构建部署）：https://zhaojyv.github.io/hr-base-components-vue3/
 
+各组件文档页提供「在线预览」区块（BasePreview 依赖重，需在业务项目中接入）：主题内注册了模拟适配器与 mock 接口（组织树、员工查询、表格分页、统计、导入导出等），无需后端即可直接交互体验组件。
+
 ```bash
 pnpm docs:dev      # 启动文档站开发服务（http://localhost:5173/hr-base-components-vue3/）
 pnpm docs:build    # 构建静态站点到 docs/.vitepress/dist
@@ -288,12 +290,14 @@ pnpm dev
 | --- | --- |
 | `index.js` | ES Module 入口，对应 `package.json` 的 `main` / `module` / `exports["."]` |
 | `resolver.js` | `unplugin-vue-components` 解析器，对应 `exports["./resolver"]` |
+| `preview.js` | 文件预览独立入口（`createPreview`），对应 `exports["./preview"]` |
+| `svg-icons.js` | 内置 SVG 图标注册入口（副作用模块），对应 `exports["./svg-icons"]` |
 | `components/<组件名>/index.js` | 每组件独立模块（`index3.js` 为 SFC 包装层），消费端 tree-shaking 的最小粒度 |
 | `components/<组件名>/index.css` | 组件级样式（无样式组件为空文件），供自动导入按需引入 |
 | `style.css` | 全量样式（所有组件 CSS 汇总），对应 `style` 字段与 `exports["./dist/style.css"]` |
 | `index.d.ts` | 类型入口；`config.d.ts`、`resolver.d.ts`、`components/`、`types/`、`utils/` 为对应的类型声明目录 |
 
-- `vue`、`element-plus`、`@element-plus/icons-vue`、`dayjs` 均为 external，不打入产物，由宿主提供。
+- `vue`、`element-plus`、`@element-plus/icons-vue`、`dayjs`、`vue-router` 以及 BasePreview 的预览类库均为 external，不打入产物，由宿主提供。
 - 发布产物为纯 ESM（不再提供 UMD），Node `require()` 依赖 Node 20.19+/22.12+ 的 require(esm) 支持。
 - 组件内的图片资源在构建时内联为 base64（`assetsInlineLimit`），产物中没有散落的静态资源文件。
 - `typescript` 以 `npm:@typescript/typescript6` 别名安装：`vue-tsc` 与 `vite-plugin-dts` 依赖 TypeScript 的 JS Compiler API，而 TypeScript 7（原生版）暂不提供该 API（官方计划 7.1 起提供），别名写法即 TypeScript 官方给出的 6/7 并行迁移方式。

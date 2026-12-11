@@ -2,6 +2,15 @@
 
 基于 `el-select` 的远程搜索下拉：输入关键字后按防抖调用 `api` 取选项，内置加载态、过期响应丢弃与卸载清理。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSearch v-model="empCode" :api="mockSearchApi" search-key="keyword" placeholder="输入关键字搜索（如 张）" />
+		<div class="demo-tip">当前选中：{{ empCode || '（未选择）' }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -67,3 +76,10 @@ const empCode = ref('')
 - 清空选择时单选 `change` 收到 `undefined`、`update:modelValue` 收到空串，请按需处理；
 - 多选模式的 v-model 回传对象数组（不是值数组），与单选语义不同；
 - 编辑回显依赖选项数据：组件不缓存历史选项，回显时建议通过 `params` 或默认选中值保证能命中。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { mockSearchApi } from '../.vitepress/theme/mock'
+
+const empCode = ref('')
+</script>

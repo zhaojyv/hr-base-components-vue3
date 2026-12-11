@@ -2,6 +2,20 @@
 
 导出按钮组件：点击后调用导出接口取文件流并直接触发浏览器下载，内置加载态、错误 JSON 识别与下载结果提示。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<BaseExport
+				:api="mockExportApi"
+				name="演示导出.txt"
+			/>
+		</div>
+		<div class="demo-tip">点击「导出」调用 mock 导出接口，浏览器将下载「演示导出.txt」。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -65,3 +79,7 @@ const exportParams = { month: '2026-12' }
 - 按钮固定 `plain` 样式；
 - 接口同步抛错（非 Promise 拒绝）会复位加载态并提示错误，不会卡在 loading；
 - 导出成功不涉及列表刷新，需要时请在 `callback` 中调用表格 `refresh()`。
+
+<script setup lang="ts">
+import { mockExportApi } from '../.vitepress/theme/mock'
+</script>

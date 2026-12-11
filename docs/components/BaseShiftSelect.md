@@ -2,6 +2,19 @@
 
 通用班次下拉：选项展示「班次名称/打卡时间」，已占用班次置灰禁选，支持单选 / 多选与按名称过滤。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseShiftSelect
+			v-model="shiftId"
+			:banci-list="banciList"
+			:disabled-list="disabledList"
+		/>
+		<div class="demo-tip">已选班次：{{ selectedShiftName }}（「两班倒」已占用禁选，可按名称过滤）</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -78,3 +91,27 @@ const disabledList = [{ id: 2 }]
 - `disabledList` 与选项按 id 字符串比较，`1` 与 `'1'` 等价；
 - 无 `id` 的选项不会被禁选；
 - 组件通过 `$attrs` 透传其余属性给 `el-select`（如 `size`、`collapse-tags`）。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+const shiftId = ref<string | number>('')
+const banciList = [
+	{ id: 1, scheduleName: '早班', firstScheduleStartTime: '08:00', firstScheduleEndTime: '17:00' },
+	{
+		id: 2,
+		scheduleName: '两班倒',
+		firstScheduleStartTime: '08:00',
+		firstScheduleEndTime: '12:00',
+		secondScheduleStartTime: '13:00',
+		secondScheduleEndTime: '17:00'
+	},
+	{ id: 3, scheduleName: '休息' }
+]
+// 已占用：支持班次对象数组或 id 数组，字符串/数字 id 等价
+const disabledList = [{ id: 2 }]
+
+const selectedShiftName = computed(
+	() => banciList.find((item) => String(item.id) === String(shiftId.value))?.scheduleName || '未选择'
+)
+</script>

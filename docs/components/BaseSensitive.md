@@ -2,6 +2,18 @@
 
 敏感信息查看/隐藏切换：展示脱敏文案，点击眼睛图标按需拉取明文并切换显示。支持三种取数方式（通用解密 / 业务取数接口 / 自定义函数），带加载态与请求防串行。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSensitive
+			sensitive-data="138****1234"
+			:params="sensitiveParams"
+		/>
+		<div class="demo-tip">点击眼睛图标查看明文（适配器 getSensitiveFields 已 mock，返回 13800001234）</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -67,3 +79,8 @@ app.use(BaseComponentsVue3, {
 - 三种方式都不满足时组件仍可渲染脱敏值，但点击不会出明文（仅 console 警告）；
 - 列表使用时应把当前行的脱敏值传给 `sensitiveData`，值变化后组件才会重新取数；
 - `groupFour` 只影响显示分组，不改变接口返回的明文数据。
+
+<script setup lang="ts">
+/** 业务取数参数：按 employee + phone 字段调用 getSensitiveFields（文档站已 mock） */
+const sensitiveParams = { bizSource: 'employee', field: 'phone', uniqueId: 'E001' }
+</script>

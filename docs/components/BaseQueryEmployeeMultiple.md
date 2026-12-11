@@ -2,6 +2,15 @@
 
 固定多选的远程员工查询组件：输入关键字调用适配器 `queryUser`，选中后回传 `{ staffCode, staffName }` 对象数组。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseQueryEmployeeMultiple v-model="employees" />
+		<div class="demo-tip">已选员工：{{ selectedText }}（输入「张」可查到张三）</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -56,3 +65,11 @@ app.use(BaseComponentsVue3, {
 - 回显：传入对象数组后组件按 `姓名-工号` 重建展示值；清空 v-model 会同时清空选项缓存；
 - 已知限制：内部按第一个 `-` 拆分工号与姓名，若员工姓名本身包含 `-`，回传的 `staffCode` 可能解析错位；
 - 组件固定开启 `filterable` 与远程搜索，不支持单选。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+const employees = ref<Array<{ staffCode: string; staffName: string }>>([])
+
+const selectedText = computed(() => employees.value.map((item) => item.staffName).join('、') || '未选择')
+</script>

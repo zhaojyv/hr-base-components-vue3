@@ -2,6 +2,8 @@
  * @Description  : VitePress 文档站配置（每个组件文档对应独立路由 /components/<组件名>）
  */
 import { defineConfig } from 'vitepress'
+import { createSvgIconsPlugin } from 'vite-plugin-svg-icons'
+import { fileURLToPath } from 'node:url'
 
 /** 分类侧边栏：与组件清单分组保持一致 */
 const componentSidebar = [
@@ -78,6 +80,17 @@ const componentSidebar = [
 export default defineConfig({
 	// GitHub Pages 项目页地址：https://zhaojyv.github.io/hr-base-components-vue3/
 	base: '/hr-base-components-vue3/',
+	vite: {
+		plugins: [
+			// 文档站同样注入内置图标 sprite，供 BaseIcon 在线预览使用（容器 id 与组件库区分）
+			createSvgIconsPlugin({
+				iconDirs: [fileURLToPath(new URL('../../src/assets/svg', import.meta.url))],
+				symbolId: 'icon-[name]',
+				inject: 'body-last',
+				customDomId: '__svg__icons__doc_dom__'
+			})
+		]
+	},
 	lang: 'zh-CN',
 	title: 'hr-base-components-vue3',
 	description: 'Vue 3 + Element Plus 通用基础组件库（34 个 Base* 组件）',

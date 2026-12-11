@@ -2,6 +2,23 @@
 
 基于 `el-button` 的返回按钮：默认按 `delta` 操作路由历史（后退 / 前进）；传入 `to` 时跳转到指定页面，可配合 `replace` 不新增历史记录。依赖宿主项目已安装并注册 `vue-router`（peer 依赖，见 `package.json`）。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<BaseBack />
+			<BaseBack text="返回列表" />
+			<BaseBack
+				text="返回上一页"
+				type="primary"
+				plain
+			/>
+		</div>
+		<div class="demo-tip">默认文字为「返回」；文档站已提供路由代理，点击会按 delta 后退浏览器历史；按钮其余属性经 $attrs 透传给 el-button。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue

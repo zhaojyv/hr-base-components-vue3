@@ -1,0 +1,39 @@
+/* 文档在线预览区块 */
+.demo-block {
+	border: 1px solid var(--vp-c-divider);
+	border-radius: 8px;
+	padding: 16px;
+	margin: 12px 0 20px;
+	background: var(--vp-c-bg);
+}
+
+.demo-block::before {
+	content: '在线预览';
+	display: block;
+	margin-bottom: 10px;
+	font-size: 12px;
+	color: var(--vp-c-text-3);
+	letter-spacing: 1px;
+}
+
+.demo-block .demo-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.demo-block .demo-col {
+	flex: 1;
+	min-width: 240px;
+}
+
+.demo-block .demo-tip {
+	margin-top: 8px;
+	font-size: 12px;
+	color: var(--vp-c-text-3);
+}
+
+.demo-block .demo-full {
+	width: 100%;
+}

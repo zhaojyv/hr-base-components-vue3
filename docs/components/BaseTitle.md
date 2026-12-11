@@ -2,6 +2,29 @@
 
 区块标题栏：左侧为色块（或图标插槽）、中间标题（`title` 属性或默认插槽）、右侧操作区插槽。颜色跟随 `--el-color-primary` 主题变量。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTitle title="考勤明细" />
+		<BaseTitle title="排班列表">
+			<template #icon>
+				<BaseIcon icon="book" />
+			</template>
+			<template #action>
+				<el-button type="primary" size="small">新增</el-button>
+			</template>
+		</BaseTitle>
+		<BaseTitle>
+			<span>自定义标题</span>
+			<template #action>
+				<el-button size="small">导出</el-button>
+			</template>
+		</BaseTitle>
+		<div class="demo-tip">左侧色块与 icon 插槽互斥；标题支持 title 属性或默认插槽；颜色跟随 --el-color-primary 主题变量。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue

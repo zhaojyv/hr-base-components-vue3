@@ -2,6 +2,20 @@
 
 权限树驱动的显隐容器：宿主把权限树通过 `treeData` 传入，组件内部按 `permission` 匹配规则判定是否渲染默认插槽。不依赖任何适配器。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseAuth :permission="['attendance:export']" :tree-data="treeData">
+			<el-button type="primary">导出（有权限）</el-button>
+		</BaseAuth>
+		<BaseAuth :permission="['attendance:delete']" :tree-data="treeData">
+			<el-button type="danger">删除（无权限）</el-button>
+		</BaseAuth>
+		<div class="demo-tip">默认按 permissionUrl 匹配：导出命中 treeData 正常渲染；删除未命中 attendance:delete，整个按钮不渲染。</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -75,3 +89,13 @@ const allowed = checkPermissionCodes(treeData, systemCode, {
 
 - 权限树异步加载无需手动刷新：`treeData` 为响应式数据，加载完成后显隐自动更新；
 - 命中时外层渲染 `div.authBtn`（`inline-block`，右侧间距 `10px`），多个 BaseAuth 并排时自动分隔，且与相邻 `el-button` 之间自动补 `10px` 间距。
+
+<script setup lang="ts">
+const treeData = [
+	{
+		permissionUrl: 'attendance:query',
+		permissionCode: 'attendance:query',
+		children: [{ permissionUrl: 'attendance:export', permissionCode: 'attendance:export' }]
+	}
+]
+</script>

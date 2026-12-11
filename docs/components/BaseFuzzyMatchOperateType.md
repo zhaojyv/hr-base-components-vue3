@@ -2,6 +2,30 @@
 
 远程搜索下拉：按员工类型（操作工 / 职能）与工号、姓名模糊查询在职员工。数据来自适配器 `fuzzyMatchOperateType`。
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div class="demo-col">
+				<BaseFuzzyMatchOperateType
+					v-model="operateEmpCode"
+					:type="1"
+					placeholder="操作工：输入姓名关键字"
+				/>
+			</div>
+			<div class="demo-col">
+				<BaseFuzzyMatchOperateType
+					v-model="officeEmpCode"
+					:type="2"
+					placeholder="职能：输入姓名关键字"
+				/>
+			</div>
+		</div>
+		<div class="demo-tip">操作工选中：{{ operateEmpCode || '未选择' }}；职能选中：{{ officeEmpCode || '未选择' }}</div>
+	</div>
+</ClientOnly>
+
 ## 基础用法
 
 ```vue
@@ -66,3 +90,10 @@ app.use(BaseComponentsVue3, {
 
 - 切换 `type` 不会自动清空已选值，切换场景请在页面侧重置 v-model；
 - 其余行为（回显、多选、禁用选项）与 [BaseFuzzyMatchEmp](./BaseFuzzyMatchEmp.md) 一致。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const operateEmpCode = ref('')
+const officeEmpCode = ref('')
+</script>
