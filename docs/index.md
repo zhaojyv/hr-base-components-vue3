@@ -45,6 +45,20 @@ createApp(App)
 	.mount('#app')
 ```
 
+## 主题色
+
+默认主题色为 `#9547ec`：`app.use(BaseComponentsVue3)` 安装时会自动写入 Element Plus 主色及 light/dark 衍生变量。
+
+```ts
+// 安装时指定
+app.use(BaseComponentsVue3, { themeColor: '#1890ff' })
+
+// 运行时切换 / 恢复默认
+import { setTheme } from 'hr-base-components-vue3'
+setTheme('#1890ff')
+setTheme() // 恢复 #9547ec
+```
+
 ## 适配器配置
 
 适配器既可在 `app.use` 时全局注入，也可通过组件的 `adapter` prop 单独覆盖。共 9 个键，均为可选，未注入时安全降级：

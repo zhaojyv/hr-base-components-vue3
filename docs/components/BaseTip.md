@@ -1,6 +1,6 @@
 # BaseTip 通用提示条
 
-白底加粗文案容器，用于页面顶部规则说明、注意事项等提示。纯布局组件，无 Props、事件与暴露方法。
+白底加粗文案容器，用于页面顶部的规则说明、注意事项等提示。纯布局组件：没有 props，内容全部由默认插槽传入，只负责白底、内边距与加粗。
 
 ## 在线预览
 
@@ -17,12 +17,17 @@
 	</div>
 </ClientOnly>
 
+## 适用场景
+
+- 页面顶部（`BaseTableSearch` 上方）的规则、口径说明；
+- 表单页 / 弹窗内的填写须知；
+- 一段短文案 + 图标（如感叹号）的组合提示；
+- 不适合：需要 `success` / `warning` / `error` 语义色或关闭按钮的提示（用 `el-alert`）。
+
 ## 基础用法
 
 ```vue
-<BaseTip>
-	温馨提示：排班发布后将在次日凌晨生效，请提前确认班次信息。
-</BaseTip>
+<BaseTip>温馨提示：排班发布后将在次日凌晨生效，请提前确认班次信息。</BaseTip>
 
 <!-- 内容包含多段时用普通标签组织，组件只负责白底与加粗 -->
 <BaseTip>
@@ -31,19 +36,103 @@
 </BaseTip>
 ```
 
+## 进阶用法
+
+### 1. 图标 + 文案
+
+根节点是 `display: flex; align-items: center` 的横向容器，图标与文字各占一个 flex 项；默认没有间距，需要自己加 `gap`：
+
+```vue
+<template>
+	<BaseTip style="gap: 6px">
+		<el-icon><WarningFilled /></el-icon>
+		<span>排班发布后次日凌晨生效</span>
+	</BaseTip>
+</template>
+```
+
+### 2. 提示条右侧放操作按钮
+
+用 `margin-left: auto` 把按钮推到行尾：
+
+```vue
+<template>
+	<BaseTip>
+		<span>本月考勤数据将在 12-31 截止提交</span>
+		<el-button link type="primary" style="margin-left: auto">去处理</el-button>
+	</BaseTip>
+</template>
+```
+
+### 3. 语义色提示（错误 / 警告）
+
+组件不带 `type`，需要语义色时用内联样式覆盖背景与文字色，样式属性会落在根节点上：
+
+```vue
+<template>
+	<BaseTip
+		style="
+			background: var(--el-color-danger-light-9);
+			color: var(--el-color-danger);
+		"
+	>
+		导入失败 2 条，请下载失败明细后重新导入。
+	</BaseTip>
+</template>
+```
+
+## Props
+
+无自定义 props。`class`、`style` 等属性与 `@click` 等原生监听按默认行为落在根节点 `div.BaseTip` 上。
+
+## Events
+
+无自定义事件。插槽内的按钮 / 链接自行绑定事件即可。
+
 ## Slots
 
-| 插槽名  | 说明                                 |
-| ------- | ------------------------------------ |
-| default | 提示内容，插槽内 `span` 同样应用加粗 |
+| 插槽名  | 说明                                   |
+| ------- | -------------------------------------- |
+| default | 提示内容，插槽内的 `span` 同样应用加粗 |
 
-## 样式约定
+## 暴露方法
 
-- 白底，内边距 `10px 16px`，底部外边距 `10px`；
-- 文字加粗（`font-weight: bolder`），行高 `20px`；
-- `flex` 横向布局、垂直居中，适合放图标 + 文字组合。
+无。组件没有 `defineExpose`。
 
-## 注意事项
+## 行为与状态
 
-- 组件不解析内容，富文本需由调用方自行组织；
-- 需要错误/成功等语义色时，请在插槽内容上自行加 class。
+**外观**：`padding: 10px 16px`、`margin-bottom: 10px`、背景 `var(--el-bg-color)`（白底，暗色主题自动变深）、`line-height: 20px`、`font-weight: bolder`。
+
+**布局**：`display: flex`、`align-items: center`。文本节点会成为一个匿名 flex 项，多个 `span` / 按钮并排时不换行、无默认间距；需要间距用 `gap` 或 `margin`。
+
+**加粗来源**（两条同时存在）：
+
+1. 根节点 `font-weight: bolder`，插槽内容默认继承；
+2. `:slotted(span)` 兜底，编译为 `.BaseTip span[data-v-xxx-s]`，显式命中插槽内容里的 `span`。
+
+因此容器内始终是整体加粗，普通标签（如 `span`）无法「取消」加粗；需要局部不加粗时必须用更高特异性的样式覆盖（见 FAQ）。
+
+**空内容**：插槽为空时仍渲染白底条（上下 `padding` 各 10px + 行高 20px，约 40px 高），不会自动隐藏。
+
+**状态**：组件没有加载、禁用、折叠、关闭等状态，也不解析内容（富文本 / HTML 由调用方组织）。
+
+**生命周期**：无副作用，不注册监听与定时器。
+
+## 常见问题（FAQ）
+
+| 问题 | 结论 |
+| --- | --- |
+| 为什么插槽里的文字全部是加粗的？ | 根节点 `font-weight: bolder`，插槽内容继承；`:slotted(span)` 再兜底一层 |
+| 想让其中一小段不加粗怎么办？ | 组件无相关 prop；需要给该元素加 class 并用更高特异性或 `!important` 覆盖（如 `.tip-normal { font-weight: normal !important }`） |
+| 为什么多个 `span` 挤在一起没有间距？ | 根节点是 flex 且默认无 `gap`；加 `style="gap: 8px"` 或给子元素加 `margin` |
+| 能做成红色 / 绿色告警样式吗？ | 没有 `type` 属性，用内联 `style` 或自定义 class 覆盖背景与文字色（见「进阶用法 3」） |
+| BaseTip 和 `el-alert` 有什么区别？ | BaseTip 只有白底 + 加粗，无图标、无语义色、无关闭按钮；需要这些能力直接用 `el-alert` |
+| 提示条和下方内容的间距是多少？ | 根节点自带 `margin-bottom: 10px`，无需额外加间距 |
+| 内容里有 `el-icon` 时为什么垂直不居中？ | 根节点 `align-items: center` 已居中；偏上通常是图标自身 `line-height` 或尺寸不一致，可给图标加 `style="display: flex"` |
+
+## 相关组件
+
+- [BasePage](./BasePage.md)：提示条通常放在页面容器内的最上方；
+- [BaseAction](./BaseAction.md)：提示条下方的操作区，同为白底条样式；
+- [BaseCard](./BaseCard.md)：需要在卡片内写说明时使用；
+- [BaseTableSearch](./BaseTableSearch.md)：提示条最常见的邻居（筛选区上方）。

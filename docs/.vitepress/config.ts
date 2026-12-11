@@ -77,7 +77,13 @@ const componentSidebar = [
 	},
 	{
 		text: 'Hooks',
-		items: [{ text: 'Hooks 工具', link: '/hooks/' }]
+		items: [
+			{ text: 'Hooks 概述', link: '/hooks/' },
+			{ text: 'useDialog 命令式弹窗', link: '/hooks/useDialog' },
+			{ text: 'useValidator 表单校验', link: '/hooks/#usevalidator-表单校验' },
+			{ text: 'useDebounce 防抖', link: '/hooks/#usedebounce-防抖' },
+			{ text: 'useThrottle 节流', link: '/hooks/#usethrottle-节流' }
+		]
 	}
 ]
 

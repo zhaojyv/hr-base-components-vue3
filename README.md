@@ -62,6 +62,22 @@ npm install pdf-vue3@^2.0 xgplayer@^3.0
 
 `dayjs` 是组件库自带依赖（`^1.11.23`），随包安装，宿主无需额外声明。
 
+## 主题色
+
+默认主题色为 `#9547ec`，`app.use(BaseComponentsVue3)` 安装时自动写入 Element Plus 主色及 light/dark 1-9 衍生变量；可外部定义：
+
+```ts
+// 安装时指定
+app.use(BaseComponentsVue3, { themeColor: '#1890ff' })
+
+// 运行时切换 / 恢复默认（setTheme 默认 #9547ec）
+import { setTheme, DEFAULT_THEME_COLOR } from 'hr-base-components-vue3'
+setTheme('#1890ff')
+setTheme() // 或 setTheme(DEFAULT_THEME_COLOR)
+```
+
+`setTheme` 同时导出 `hexToRgb` / `rgbToHex` / `getLightColor` / `getDarkColor` 颜色工具。
+
 ## 快速开始
 
 ```ts
@@ -252,7 +268,7 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 
 | Hook | 说明 |
 | --- | --- |
-| `useDialog` | 命令式弹窗：组件挂载到独立应用、按 id 管理实例、关闭自动卸载；返回 `showDialog` / `createDialog`（`creatDialog` 兼容拼写）/ `closeDialog` |
+| `useDialog` | 命令式弹窗：组件挂载到独立应用、按 id 管理实例、关闭自动卸载；返回 `showDialog` / `createDialog` / `closeDialog` / `closeAllDialog` |
 | `useValidator` | Element Plus 兼容的表单校验规则集：必填、数字、手机号、邮箱、身份证、车牌、价格等 |
 | `useDebounce` | 防抖：返回 `{ debounce }`，每个包装函数独立计时、带 `cancel`，作用域销毁自动取消 |
 | `useThrottle` | 节流：返回 `{ throttle }`，同一时间窗口只执行一次，作用域销毁自动清理定时器 |

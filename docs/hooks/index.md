@@ -6,6 +6,76 @@
 import { useDialog, useValidator, useDebounce, useThrottle } from 'hr-base-components-vue3'
 ```
 
+## 在线预览
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div class="demo-col">
+				<el-form
+					ref="validateFormRef"
+					:model="validateForm"
+					label-width="72px"
+				>
+					<el-form-item
+						label="手机号"
+						prop="phone"
+						:rules="[validatorRules.required, validatorRules.isPhone]"
+					>
+						<el-input
+							v-model="validateForm.phone"
+							placeholder="请输入手机号"
+						/>
+					</el-form-item>
+					<el-form-item
+						label="邮箱"
+						prop="email"
+						:rules="[validatorRules.required, validatorRules.isEmail]"
+					>
+						<el-input
+							v-model="validateForm.email"
+							placeholder="请输入邮箱"
+						/>
+					</el-form-item>
+					<el-button
+						type="primary"
+						@click="submitValidate"
+					>
+						校验表单
+					</el-button>
+				</el-form>
+				<div class="demo-tip">useValidator：失焦与提交时按规则校验</div>
+			</div>
+			<div class="demo-col">
+				<el-input
+					v-model="keyword"
+					placeholder="输入关键字（防抖 500ms）"
+					clearable
+				/>
+				<div class="demo-tip">防抖结果：{{ debouncedText || '等待输入' }}</div>
+				<el-divider />
+				<el-button
+					type="primary"
+					@click="onRawClick"
+				>
+					节流点击
+				</el-button>
+				<div class="demo-tip">原始点击 {{ rawClicks }} 次；节流生效 {{ throttledClicks }} 次（500ms 窗口）</div>
+			</div>
+			<div class="demo-col">
+				<el-button
+					type="primary"
+					@click="openDemoDialog"
+				>
+					打开 useDialog
+				</el-button>
+				<el-button @click="closeDemoDialog">关闭</el-button>
+				<div class="demo-tip">useDialog：独立应用挂载内容组件（Mock 数据），支持确认/关闭拦截</div>
+			</div>
+		</div>
+	</div>
+</ClientOnly>
+
 ## useValidator 表单校验
 
 返回一组与 Element Plus `FormItemRule` 兼容的校验规则，可直接展开到 `el-form` 的 `:rules`（或 BaseForm 的 `rules`）：
@@ -84,60 +154,81 @@ const handleScroll = throttle(() => {
 
 ## useDialog 命令式弹窗
 
-把组件挂载到独立 Vue 应用中，通过 `BaseDialog` 展示；关闭后自动卸载并移除容器，按 `id` 管理实例避免泄漏。
+把组件挂载到独立 Vue 应用中，通过 `BaseDialog` 展示；`id` 可省略（自动生成并返回），关闭可用 `closeDialog(id)` / `closeAllDialog()`，也可由弹窗自身按钮关闭。
 
 ```ts
-import { h } from 'vue'
-import { useDialog } from 'hr-base-components-vue3'
 import EditPanel from './EditPanel.vue'
 
-const { showDialog, createDialog, creatDialog, closeDialog } = useDialog()
-
-// 方式一：直接传入组件（或异步加载器）
-const id = await showDialog(
-	{
-		title: '编辑',
-		width: '540px',
-		props: { row: { id: 1 } }, // 传给内容组件
-		callback: () => console.log('已关闭')
-	},
-	EditPanel
-)
-
-// 方式二：配置在 options 中（creatDialog 为兼容源项目的拼写）
-await createDialog({
-	component: () => import('./EditPanel.vue'),
-	title: '编辑',
-	slots: {
-		footer: () => h('div', '自定义底部')
-	}
-})
-
-// 按 id 关闭
+const { showDialog, closeDialog } = useDialog()
+// component 支持同步组件、异步加载函数或 import() Promise
+const id = await showDialog(EditPanel, { title: '编辑', props: { row: { id: 1 } } })
 closeDialog(id)
 ```
 
-### UseDialogOptions
+支持异步组件、`props` 透传、title/footer 插槽、确认/关闭异步拦截（`beforeConfirm` / `beforeClose`）、退场动画与实例清理。完整方法、id 规则、拦截顺序、插槽、完整示例与常见问题见 **[useDialog 详细用法](./useDialog.md)**。
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | `string` | 弹窗容器 id，缺省自动生成；重复 id 会先清理旧实例 |
-| `component` | `Component \| (() => Promise<{ default: Component }>)` | 内容组件；函数按异步加载器处理 |
-| `props` | `Record<string, unknown>` | 传给内容组件的 props |
-| `slots` | `{ default?, footer?, [name]: () => VNodeChild }` | `footer` 作为 BaseDialog 底部插槽，其余传给内容组件 |
-| `callback` | `() => void` | 关闭回调（弹窗关闭或 `closeDialog` 时触发一次） |
-| 其他 | — | 原样透传给 BaseDialog（如 `title`、`width`、`showConfirm`） |
+<script setup lang="ts">
+import { defineComponent, h, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useDebounce, useDialog, useThrottle, useValidator } from '../../src/index'
 
-### 返回值与方法
+const validatorRules = useValidator()
+const validateFormRef = ref()
+const validateForm = reactive({ phone: '', email: '' })
 
-| 方法                                             | 说明                            |
-| ------------------------------------------------ | ------------------------------- |
-| `showDialog(options, component?, slots?)`        | 弹出弹窗，返回 `Promise<id>`    |
-| `createDialog(options)` / `creatDialog(options)` | 从 options 读取组件与插槽后弹出 |
-| `closeDialog(id)`                                | 按 id 关闭并清理实例            |
+function submitValidate(): void {
+	validateFormRef.value?.validate((valid: boolean) => {
+		ElMessage[valid ? 'success' : 'error'](valid ? '校验通过' : '校验未通过')
+	})
+}
 
-### 注意事项
+const keyword = ref('')
+const debouncedText = ref('')
+const { debounce } = useDebounce()
+const emitDebounced = debounce(() => {
+	debouncedText.value = keyword.value
+}, 500)
+watch(keyword, emitDebounced)
 
-- 弹窗使用独立 Vue 应用，内部已注册 Element Plus；宿主只需引入 Element Plus 样式；
-- SSR 环境调用 `showDialog` 直接警告并返回空串，不执行 DOM 操作；
-- 内容组件中的 `v-model` 关闭逻辑请调用 BaseDialog 的关闭流程（或通过 `closeDialog(id)`），确保实例被清理。
+const rawClicks = ref(0)
+const throttledClicks = ref(0)
+const { throttle } = useThrottle()
+const emitThrottled = throttle(() => {
+	throttledClicks.value++
+}, 500)
+function onRawClick(): void {
+	rawClicks.value++
+	emitThrottled()
+}
+
+const DemoPanel = defineComponent({
+	props: {
+		message: {
+			type: String,
+			default: ''
+		}
+	},
+	setup(props) {
+		return () => h('div', { style: 'padding: 8px 0' }, `来自 useDialog 的内容：${props.message}`)
+	}
+})
+
+const { showDialog, closeDialog } = useDialog()
+const demoDialogId = ref('')
+
+async function openDemoDialog(): Promise<void> {
+	demoDialogId.value = await showDialog(Promise.resolve({ default: DemoPanel }), {
+		title: 'useDialog 在线预览',
+		width: '480px',
+		props: { message: 'Mock 数据已加载' },
+		confirm: (done: () => void) => {
+			ElMessage.success('已确认')
+			done()
+		}
+	})
+}
+
+function closeDemoDialog(): void {
+	closeDialog(demoDialogId.value)
+}
+</script>
