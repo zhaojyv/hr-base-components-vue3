@@ -98,6 +98,26 @@ export function buildCompanyTreeSubmitPayload(nodes: CompanyTreeNode[]): Company
 	}
 }
 
+/** 深比较树节点数据（字段完全一致才视为未变化） */
+function isSameNodeValue(a: unknown, b: unknown): boolean {
+	if (a === b) return true
+	if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+	if (Array.isArray(a) !== Array.isArray(b)) return false
+	if (Array.isArray(a) && Array.isArray(b)) {
+		return a.length === b.length && a.every((item, index) => isSameNodeValue(item, b[index]))
+	}
+	const aObj = a as Record<string, unknown>
+	const bObj = b as Record<string, unknown>
+	const keys = Object.keys(aObj)
+	if (keys.length !== Object.keys(bObj).length) return false
+	return keys.every((key) => Object.prototype.hasOwnProperty.call(bObj, key) && isSameNodeValue(aObj[key], bObj[key]))
+}
+
+/** 判断两份公司组织树数据是否完全一致（数据未变化时可复用已渲染的树节点） */
+export function isSameCompanyTree(a?: CompanyTreeNode[], b?: CompanyTreeNode[]): boolean {
+	return isSameNodeValue(a, b)
+}
+
 /**
  * 按主键从树数据反查组织名称（顿号分隔），用于父级预置/切换 modelValue 时的文案回显
  * @param nodes 树数据

@@ -46,6 +46,7 @@
 					:check-strictly="checkStrictly"
 					empty-text="暂无数据"
 					:default-expanded-keys="expandedKeys"
+					:default-checked-keys="selectedCodes"
 					:filter-node-method="filterNode"
 				/>
 			</div>
@@ -76,6 +77,7 @@ import {
 	markCompanyDisabled,
 	getExpandedKeys,
 	getSelectedDepartmentNodes,
+	isSameCompanyTree,
 	collectNamesByCodes,
 	buildCompanyTreeSubmitPayload,
 	type CompanyTreeNode,
@@ -234,14 +236,26 @@ function loadTreeData(): void {
 				return
 			}
 			const data = response.data || {}
-			treeData.value = markCompanyDisabled(data.orgTreeDtoList)
-			expandedKeys.value = getExpandedKeys(treeData.value)
+			const nextTreeData = markCompanyDisabled(data.orgTreeDtoList)
+			// 数据与勾选态均未变化时复用已渲染的树节点：避免每次打开重建数千个 el-tree 节点造成卡顿；
+			// 数据变化或用户上次取消前改过勾选时替换树数据，由 default-checked-keys 重新回填勾选
+			let needRebuild = !isSameCompanyTree(treeData.value, nextTreeData)
+			if (!needRebuild && treeRef.value) {
+				const treeCodes = getSelectedDepartmentNodes(treeRef.value).map((node) => node.pkOrgId)
+				const codeSet = new Set(selectedCodes.value)
+				needRebuild = treeCodes.length !== codeSet.size || treeCodes.some((code) => !codeSet.has(code))
+			}
+			if (needRebuild) {
+				treeData.value = nextTreeData
+				expandedKeys.value = getExpandedKeys(treeData.value)
+			}
 			loadedInSession.value = true
 			nextTick(() => {
 				if (seq !== loadSeq) return
 				const tree = treeRef.value
 				if (!tree) return
-				tree.setCheckedKeys(selectedCodes.value)
+				// 勾选回填由 default-checked-keys（即 selectedCodes）在树数据替换时自动完成，
+				// 不再调用 setCheckedKeys：它会在数千节点树上同步遍历全部节点，导致打开弹窗阻塞
 				// 树加载完成后回填名称：父级预置的编码此时才能从树数据反查到文案
 				const names = collectNamesByCodes(treeData.value, selectedCodes.value)
 				if (names) selectedNames.value = names

@@ -87,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch, type PropType } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type PropType } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getAdapter, resolveAdapters } from '../../config'
@@ -217,7 +217,8 @@ function handleClose(): void {
 		checkedKeys.value = []
 		selectedCodes.value = []
 		selectedNames.value = ''
-		treeRef.value && treeRef.value.setCheckedKeys([])
+		// 不同步树勾选：setCheckedKeys 会同步遍历全部节点，大树上阻塞主线程、表现为关闭延迟；
+		// 下次打开时 loadTreeData 整体替换树数据，并按空 checkedKeys 回填为空勾选
 	}
 }
 
@@ -320,12 +321,9 @@ async function loadTreeData(): Promise<void> {
 			}
 		}
 
+		// 树数据整体替换时 el-tree 会按 default-checked-keys（即 checkedKeys）自动回填勾选，
+		// 无需再调用 setCheckedKeys：它在数千节点树上同步遍历全部节点，导致打开弹窗阻塞
 		treeData.value = data
-
-		nextTick(() => {
-			if (seq !== loadSeq) return
-			treeRef.value && treeRef.value.setCheckedKeys(checkedKeys.value)
-		})
 	} catch (error) {
 		if (seq !== loadSeq) return
 		loadFailed.value = true
