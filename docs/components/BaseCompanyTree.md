@@ -188,7 +188,7 @@ function handleTreeSubmit(payload: {
 
 | 方法 | 参数 | 说明 | 稳定性 |
 | --- | --- | --- | --- |
-| clearTree | — | 清空已选编码 / 名称 / 过滤词并关闭弹窗（**不抛事件**） | 常用 |
+| clearTree | — | 清空已选编码 / 名称 / 过滤词并关闭弹窗（**不抛事件**；弹窗关闭时不同步树勾选，下次打开按空勾选重建，避免大树上全量遍历阻塞） | 常用 |
 | showTree | `(event: FocusEvent)` | 输入框聚焦处理：失焦并打开弹窗（打开周期内复用已加载数据） | 内部 |
 | loadTreeData | — | 重新加载公司组织树（含序号守卫、同步 / 异步适配器处理） | 内部 |
 | handleSubmit | — | 确认选择：构建载荷、回写 v-model 并抛 `treeSubmit` | 内部 |

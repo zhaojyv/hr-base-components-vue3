@@ -204,7 +204,7 @@ const orgAdapters: Partial<BaseAdapters> = {
 | ----------------- | ---------------------------------- | ---------------------------------------------- | ------ |
 | open              | `({ orgCodeList?, orgNameList? })` | 回填已选编码 / 名称并打开弹窗（触发重新加载）  | 常用   |
 | setValue          | `({ orgCodeList?, orgNameList? })` | 只同步已选状态，不打开弹窗、不加载数据         | 常用   |
-| clearTree         | —                                  | 清空已选与过滤词，并销毁重建内部树以重置勾选   | 常用   |
+| clearTree         | —                                  | 清空已选与过滤词；弹窗打开时同步重置树勾选（关闭时跳过，下次打开按空勾选重建数据） | 常用   |
 | handleSubmit      | —                                  | 确认选择：收集勾选、抛 `treeSubmit` 并关闭弹窗 | 内部   |
 | getSelectedNodes  | —                                  | 收集当前勾选节点（勾选即取、半选下钻；`checkStrictly` 下同时下钻未勾选分支以找到独立勾选的子节点） | 内部   |
 | showTree          | `(event: FocusEvent)`              | 输入框聚焦处理：失焦并打开弹窗                 | 内部   |
@@ -255,7 +255,7 @@ app.use(BaseComponentsVue3, {
 - **回填**：`open` / `setValue` 传入的 `orgCodeList` 会写入内部 `selectedCodes` 与 `checkedKeys`，树加载完成后按编码勾选；编码不在当前树中的项会被忽略（不勾选），输入框文案仍按 `orgNameList` 显示。
 - **确认**：收集节点 → 构造载荷 → 回写输入框文案与 `selectedCodes` → 抛 `treeSubmit` → 关闭弹窗。
 - **取消 / 关闭**：清空过滤词；若当前没有已选值（`selectedCodes` 为空）则同时清空勾选、`selectedCodes` 与输入框文案；若已有确认过的选择则保留原值（未确认的临时勾选在下次打开时按已选值重新同步）。
-- **「清空已选项」按钮**：只清空内部勾选与输入框、并销毁重建树（`default-checked-keys` 仅在挂载时生效），**不抛事件**；点「确定」后才会抛出空载荷。
+- **「清空已选项」按钮**：只清空内部勾选与输入框（通过 `setCheckedKeys` 重置勾选，**不抛事件**）；点「确定」后才会抛出空载荷。输入框清除图标在弹窗关闭时不会触碰树实例，因此数千节点的真实权限树下同样能即时清空。
 - **输入框清除**：清空已选 + 重建树，并立即抛出空 `treeSubmit`，父级可直接据此重置查询。
 - **空树**：未设置 `empty-text`，展示 `el-tree` 默认的空数据文案。
 
