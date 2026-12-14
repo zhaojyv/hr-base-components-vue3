@@ -44,6 +44,23 @@ const empCode = ref('')
 
 ### 单选：保存工号 + 用 change 取整行数据
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseFuzzyMatchEmp
+			v-model="singleForm.psncode"
+			:params="{ companyId: 1 }"
+			placeholder="输入「张」等待 1 秒后选择张三"
+			@change="handleSingleEmpChange"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="resetSingleEmp">清空</el-button>
+		</div>
+		<div class="demo-tip">
+			工号：{{ singleForm.psncode || '（空）' }}；change 取到的姓名：{{ singleForm.psnname || '（空）' }}
+		</div>
+	</div>
+</ClientOnly>
+
 `change` 在单选时回传命中的整行选项对象（含接口返回的所有字段），适合同时保存姓名做回显：
 
 ```vue
@@ -65,6 +82,27 @@ function handleChange(row?: { psncode?: string; psnname?: string }): void {
 ```
 
 ### 多选 + 透传 el-select 属性
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseFuzzyMatchEmp
+			v-model="multiEmpCodes"
+			multiple
+			collapse-tags
+			collapse-tags-tooltip
+			:params="{ companyId: 1 }"
+			placeholder="分别输入「张」「李」搜索后多选"
+			@change="handleMultiEmpChange"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="multiEmpCodes = []">清空选中</el-button>
+		</div>
+		<div class="demo-tip">
+			v-model 工号数组：{{ multiEmpCodes.length ? multiEmpCodes.join('、') : '（空）' }}；最近一次
+			change：{{ multiEmpChangeTip }}
+		</div>
+	</div>
+</ClientOnly>
 
 `multiple` 是组件声明的 prop；其余属性（如 `collapse-tags`、`size`）通过 `$attrs` 透传给内部 `el-select`：
 
@@ -95,6 +133,20 @@ function handleChange(rows: Array<Record<string, unknown>>): void {
 > 多选时 `change` 回传的数组只从**当前下拉选项**中匹配，未重新搜索前的历史选中项不会包含在内（见「常见问题」）。
 
 ### 字段名定制 + 组件级适配器
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseFuzzyMatchEmp
+			v-model="customEmpNo"
+			value-name="empNo"
+			label-name="empName"
+			:params="{ companyId: 1 }"
+			:adapter="customEmpAdapters"
+			placeholder="输入「赵」或「A10」查询局部 mock 数据"
+		/>
+		<div class="demo-tip">当前 empNo：{{ customEmpNo || '（空）' }}；局部 mock 行字段为 empNo / empName</div>
+	</div>
+</ClientOnly>
 
 后端返回 `empNo` / `empName` 时用 `valueName` / `labelName` 改名，并用组件级 `adapter` 覆盖全局数据源：
 
@@ -187,7 +239,8 @@ app.use(BaseComponentsVue3, {
 - **空关键字**：等待防抖结束后判定为空则立即清空选项、复位 loading，并递增请求序号丢弃在途响应，避免下拉残留上一次查询结果。
 - **并发保护**：每次请求带自增序号，只接受最新一次响应；过期响应的成功 / 失败 / `finally` 全部丢弃，不会覆盖新结果或提前复位 loading。
 - **加载态**：`loading` 传给 `el-select`，下拉区域显示加载中；无论成功、失败还是适配器缺失都会复位。
-- **选中回传**：单选按 `valueName` 在**当前选项**中 `find`，命中回传整行对象，未命中回传 `undefined`；多选按选中值数组 `filter` 当前选项。两种模式都先抛 `update:modelValue` 再抛 `change`。
+- **选中回传**：优先在**当前选项**中按 `valueName` 匹配，未命中再查已选缓存（`known = 当前选项 + 已选缓存`），命中回传整行对象、未命中回传 `undefined`；多选按选中值数组逐个反查。两种模式都先抛 `update:modelValue` 再抛 `change`。
+- **已选缓存与标签保留**：通过组件选中过的行会写入内部缓存；换关键字/清空关键字后已选标签仍显示「工号-姓名」，不会只剩裸工号；外部直接回显且无缓存时仍按原始工号展示。
 - **回显**：监听 `modelValue`（`deep` + `immediate`）写回内部选中值；`el-select` 展示的标签文案取自选项 `label`，回显时若选项中无对应项，只会显示原始工号值。
 - **清空按钮**：内部 `el-select` 固定 `clearable`，点击清除会回传空值并触发 `change`（单选为 `undefined`，多选为 `[]`），不会清空下拉选项。
 - **生命周期**：组件卸载时调用防抖的 `cancel()`，避免卸载后回调继续修改组件状态。
@@ -200,7 +253,8 @@ app.use(BaseComponentsVue3, {
 | 为什么输入后约 1 秒才发请求？ | 防抖固定 1000ms；连续输入期间不会请求，最后一次输入后 1 秒才查询。需要更快响应请用 [BaseFuzzyMatchOperateType](./BaseFuzzyMatchOperateType.md)（300ms）或自行封装 |
 | 编辑回显为什么只显示工号，没有姓名？ | 标签文案来自下拉选项，回显时选项未加载就没有 `工号-姓名`；需要姓名请用 `change` 保存整行数据自行展示 |
 | 选项文案出现只有姓名 / 只有工号？ | 文案由值字段与文本字段拼接，空值侧会被跳过；检查 `valueName` / `labelName` 是否与接口字段一致 |
-| 多选 `change` 回传的数组为什么少了几个？ | 只从当前下拉选项中匹配；切换搜索后旧选项被替换，历史选中项不在其中。需要全量请以 `v-model` 的工号数组为准 |
+| 多选 `change` 回传的数组为什么少了几个？ | 优先从当前下拉选项匹配，未命中会查已选缓存；只有「外部直接回显且从未在组件内选中过」的值拿不到整行对象。需要全量请以 `v-model` 的工号数组为准 |
+| 换关键字后已选标签为什么还在？ | 通过组件选中过的行有内部缓存，换/清空关键字只替换下拉选项，已选标签不受影响 |
 | 清空输入框会发生什么？ | 防抖结束时清空选项与 loading，并丢弃在途响应；已选中的值不会被自动清空 |
 | 清空选中值时 `change` 参数是什么？ | 单选清空回传 `undefined`（找不到匹配项），多选清空回传空数组 `[]`；`update:modelValue` 对应回传空值 / `[]` |
 | 没注入 `fuzzyMatch` 会怎样？ | 控制台警告，输入关键字也不会有选项，loading 正常复位 |
@@ -214,7 +268,52 @@ app.use(BaseComponentsVue3, {
 - [BaseSearch](./BaseSearch.md)：通用远程搜索下拉，可自定义请求与字段映射。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 
 const empCode = ref('')
+
+/** 单选 + change 取整行演示 */
+const singleForm = reactive({ psncode: '', psnname: '' })
+
+function handleSingleEmpChange(row?: { psnname?: string }): void {
+	singleForm.psnname = row?.psnname || ''
+}
+
+function resetSingleEmp(): void {
+	singleForm.psncode = ''
+	singleForm.psnname = ''
+}
+
+/** 多选 + $attrs 透传演示 */
+const multiEmpCodes = ref<string[]>([])
+const multiEmpChangeTip = ref('（未变化）')
+
+function handleMultiEmpChange(rows: Array<Record<string, unknown>>): void {
+	multiEmpChangeTip.value = rows.length
+		? rows.map((row) => String(row.psncode)).join('、')
+		: '（空数组）'
+}
+
+/** 字段名定制 + 组件级适配器演示（局部 mock） */
+const customEmployees = [
+	{ empNo: 'A1001', empName: '赵云' },
+	{ empNo: 'A1002', empName: '孙尚香' },
+	{ empNo: 'A1003', empName: '曹操' }
+]
+const customEmpNo = ref('')
+const customEmpAdapters = {
+	fuzzyMatch: (params: Record<string, unknown>) =>
+		new Promise((resolve) => {
+			setTimeout(() => {
+				const key = String(params.keyword || '')
+				resolve({
+					data: {
+						employeeWorkListRes: customEmployees.filter(
+							(item) => item.empNo.includes(key) || item.empName.includes(key)
+						)
+					}
+				})
+			}, 300)
+		})
+}
 </script>

@@ -90,6 +90,10 @@ const componentSidebar = [
 export default defineConfig({
 	// GitHub Pages 项目页地址：https://zhaojyv.github.io/hr-base-components-vue3/
 	base: '/hr-base-components-vue3/',
+	// 站点图标：head 中的绝对路径不会被自动加 base，需手动带项目页前缀（与 base 保持一致）
+	head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/hr-base-components-vue3/logo.svg' }]],
+	// 生成 sitemap.xml（GitHub Pages 部署后供搜索引擎收录）
+	sitemap: { hostname: 'https://zhaojyv.github.io/hr-base-components-vue3/' },
 	vite: {
 		plugins: [
 			// 文档站同样注入内置图标 sprite，供 BaseIcon 在线预览使用（容器 id 与组件库区分）
@@ -106,8 +110,10 @@ export default defineConfig({
 	description: 'Vue 3 + Element Plus 通用基础组件库（34 个 Base* 组件）',
 	lastUpdated: true,
 	themeConfig: {
+		logo: '/logo.svg',
 		nav: [
 			{ text: '组件总览', link: '/components/' },
+			{ text: 'Hooks', link: '/hooks/' },
 			{ text: 'GitHub', link: 'https://github.com/zhaojyv/hr-base-components-vue3' }
 		],
 		sidebar: {
@@ -121,6 +127,14 @@ export default defineConfig({
 		sidebarMenuLabel: '目录',
 		darkModeSwitchLabel: '主题',
 		search: { provider: 'local' },
-		socialLinks: [{ icon: 'github', link: 'https://github.com/zhaojyv/hr-base-components-vue3' }]
+		socialLinks: [{ icon: 'github', link: 'https://github.com/zhaojyv/hr-base-components-vue3' }],
+		editLink: {
+			pattern: 'https://github.com/zhaojyv/hr-base-components-vue3/edit/main/docs/:path',
+			text: '在 GitHub 上编辑此页'
+		},
+		footer: {
+			message: '基于 MIT 许可证发布',
+			copyright: 'Copyright © 2026 赵景宇'
+		}
 	}
 })

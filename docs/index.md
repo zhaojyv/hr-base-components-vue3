@@ -5,6 +5,9 @@ hero:
     name: hr-base-components-vue3
     text: Vue 3 + Element Plus 通用基础组件库
     tagline: 34 个 Base* 组件，覆盖页面容器、搜索表单、表格、组织树、权限按钮等常见后台场景
+    image:
+        src: /logo.svg
+        alt: hr-base-components-vue3
     actions:
         - theme: brand
           text: 组件总览

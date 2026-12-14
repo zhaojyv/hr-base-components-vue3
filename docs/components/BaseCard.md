@@ -54,6 +54,30 @@
 
 `BaseCard` 只负责白底与内边距，需要「色块 + 标题 + 右侧操作」时把 [BaseTitle](./BaseTitle.md) 放进内容区：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div style="background: #f5f7fa; padding: 10px">
+			<BaseCard>
+				<BaseTitle title="考勤规则">
+					<template #action>
+						<el-button
+							link
+							type="primary"
+							:loading="cardRuleLoading"
+							@click="refreshCardRule"
+						>
+							刷新
+						</el-button>
+					</template>
+				</BaseTitle>
+				<div>{{ cardRuleText }}</div>
+				<div>最后更新：{{ cardRuleUpdatedAt }}</div>
+			</BaseCard>
+		</div>
+		<div class="demo-tip">{{ cardRuleTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <template>
 	<BaseCard>
@@ -71,6 +95,33 @@
 
 卡片自带 `margin-bottom: 10px`，父级最后一个子卡片会自动去掉底部间距，直接平铺即可：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div style="background: #f5f7fa; padding: 10px">
+			<div>
+				<BaseCard
+					v-for="item in cardList"
+					:key="item"
+				>
+					{{ item }}
+				</BaseCard>
+				<div
+					v-if="cardShowExtra"
+					style="padding: 8px 0; color: var(--vp-c-text-3)"
+				>
+					分页 / 占位节点：让最后一张卡片不再是父级 last-child
+				</div>
+			</div>
+			<div style="margin-top: 8px">
+				<el-button @click="addCardItem">追加卡片</el-button>
+				<el-button @click="resetCardList">重置卡片</el-button>
+				<el-button @click="toggleCardExtra">{{ cardShowExtra ? '移除' : '添加' }}尾部节点</el-button>
+			</div>
+		</div>
+		<div class="demo-tip">{{ cardLayoutTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <template>
 	<div>
@@ -84,6 +135,31 @@
 ### 3. 操作区按需显示
 
 `action` 插槽是条件渲染的：用 `v-if` 控制 `<template #action>` 是否提供，可以避免「无权限时留一块空白操作区」：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="background: #f5f7fa; padding: 10px">
+			<BaseCard>
+				<template v-if="cardCanEdit" #action>
+					<el-button
+						type="primary"
+						size="small"
+						@click="openCardEditor"
+					>
+						编辑
+					</el-button>
+				</template>
+				<div>考勤规则内容：工作日 9:00 - 18:00，迟到超过 3 次触发提醒。</div>
+			</BaseCard>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="toggleCardEdit">
+				切换编辑权限（当前{{ cardCanEdit ? '有' : '无' }}）
+			</el-button>
+		</div>
+		<div class="demo-tip">{{ cardEditTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -153,3 +229,68 @@
 - [BaseAction](./BaseAction.md)：卡片外的页面级操作栏（自带白底，通常不与卡片嵌套）；
 - [BasePage](./BasePage.md)：卡片所在的页面容器；
 - [BaseTable](./BaseTable.md)：需要表格布局时优先用 BasePage + `.BaseTable`，而不是卡片。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+/** 进阶 1：卡片内组合区块标题与内容 */
+const cardRuleCount = ref(0)
+const cardRuleLoading = ref(false)
+const cardRuleUpdatedAt = ref('2026-12-11 10:00')
+const cardRuleText = computed(
+	() => `2026 年 12 月考勤规则已生效，涉及 ${3 + cardRuleCount.value} 个部门、${128 + cardRuleCount.value * 2} 名员工。`
+)
+const cardRuleTip = ref('点击右上角「刷新」模拟重新拉取规则')
+
+async function refreshCardRule(): Promise<void> {
+	cardRuleLoading.value = true
+	cardRuleTip.value = '正在刷新规则…'
+	await new Promise((resolve) => setTimeout(resolve, 300))
+	cardRuleCount.value += 1
+	cardRuleUpdatedAt.value = `2026-12-11 10:${String(cardRuleCount.value).padStart(2, '0')}`
+	cardRuleLoading.value = false
+	cardRuleTip.value = `已刷新 ${cardRuleCount.value} 次（BaseTitle 放在卡片内容区，右侧自带操作区）`
+}
+
+/** 进阶 2：多卡片纵向排列 */
+const cardList = ref(['基础信息', '班次规则', '适用范围'])
+let customCardSeq = 0
+const cardShowExtra = ref(false)
+const cardLayoutTip = computed(
+	() =>
+		`当前 ${cardList.value.length} 张卡片；${
+			cardShowExtra.value
+				? '末尾存在占位节点，最后一张卡片保留 10px 底部间距'
+				: '最后一张卡片是父级 last-child，底部间距为 0'
+		}`
+)
+
+function addCardItem(): void {
+	cardList.value.push(`自定义卡片 ${++customCardSeq}`)
+}
+
+function resetCardList(): void {
+	cardList.value = ['基础信息', '班次规则', '适用范围']
+	customCardSeq = 0
+	cardShowExtra.value = false
+}
+
+function toggleCardExtra(): void {
+	cardShowExtra.value = !cardShowExtra.value
+}
+
+/** 进阶 3：操作区按需显示 */
+const cardCanEdit = ref(true)
+const cardEditTip = ref('有权限时渲染 action 操作区；关闭后整块不渲染，不会留下空白')
+
+function toggleCardEdit(): void {
+	cardCanEdit.value = !cardCanEdit.value
+	cardEditTip.value = cardCanEdit.value
+		? '已提供 action 插槽，顶部出现「编辑」按钮'
+		: '已移除 action 插槽，卡片顶部不再渲染操作区'
+}
+
+function openCardEditor(): void {
+	cardEditTip.value = '点击了编辑按钮（模拟打开编辑器）'
+}
+</script>

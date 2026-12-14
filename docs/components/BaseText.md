@@ -37,9 +37,28 @@
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 调整滚动速度与行高
 
 `duration` 是滚动一轮的秒数（越小越快），`height` 同时是容器高度与行高：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="width: 360px">
+			<BaseText :duration="textDuration" :height="textHeight">
+				2026 年 12 月考勤周期为 12-01 至 12-31，请各部门在本月最后一个工作日前完成异常处理。
+			</BaseText>
+		</div>
+		<div style="margin-top: 8px; max-width: 360px">
+			<div style="font-size: 12px">duration：{{ textDuration }} 秒（越小越快）</div>
+			<el-slider v-model="textDuration" :min="2" :max="20" :step="1" />
+			<div style="font-size: 12px">height：{{ textHeight }} px（同时是行高）</div>
+			<el-slider v-model="textHeight" :min="24" :max="64" :step="2" />
+		</div>
+		<div class="demo-tip">拖动滑杆：duration={{ textDuration }}s、height={{ textHeight }}px；高度变化不会导致文字错位（height 同时作为 line-height）。</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -54,6 +73,33 @@
 ### 2. 放在 flex 布局中自适应宽度
 
 父级是 flex 容器时，中间的包裹层要写 `flex: 1; min-width: 0`，否则 flex 子项默认 `min-width: auto` 会被内容撑开，永远不触发滚动：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div
+			:style="{
+				display: 'flex',
+				alignItems: 'center',
+				gap: '8px',
+				maxWidth: flexWidth + 'px',
+				padding: '4px 8px',
+				border: '1px dashed var(--vp-c-divider)'
+			}"
+		>
+			<strong>公告</strong>
+			<div style="flex: 1; min-width: 0">
+				<BaseText :height="32">
+					2026 年 12 月考勤周期为 12-01 至 12-31，请各部门在本月最后一个工作日前完成异常处理。
+				</BaseText>
+			</div>
+		</div>
+		<div style="margin-top: 8px; max-width: 360px">
+			<div style="font-size: 12px">父级宽度：{{ flexWidth }} px</div>
+			<el-slider v-model="flexWidth" :min="240" :max="720" :step="20" />
+		</div>
+		<div class="demo-tip">包裹层写 flex: 1; min-width: 0 后随父级收缩；文字超出容器时自动滚动，未超出时保持静态。</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -71,6 +117,22 @@
 ### 3. 多条公告轮播
 
 内容变化时文字宽度会变，`ResizeObserver` 会自动重新判断是否需要滚动，不需要手动调用任何方法。定时器请在卸载时清理：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="width: 360px">
+			<BaseText :height="40">{{ noticeList[noticeIndex] }}</BaseText>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button size="small" @click="prevNotice">上一条</el-button>
+			<el-button size="small" @click="nextNotice">下一条</el-button>
+			<el-button size="small" @click="toggleNoticeAuto">{{ noticeAuto ? '暂停轮播' : '继续轮播' }}</el-button>
+		</div>
+		<div class="demo-tip">
+			第 {{ noticeIndex + 1 }} / {{ noticeList.length }} 条，{{ noticeAuto ? '每 4s 自动轮播' : '轮播已暂停' }}；内容变化后自动重新判断是否滚动。
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -164,3 +226,57 @@ onBeforeUnmount(() => {
 - [BaseTip](./BaseTip.md)：静态的加粗提示条，适合短文案；长文案再考虑本组件；
 - [BaseCard](./BaseCard.md)：公告滚动条常放在卡片顶部；
 - [BaseTitle](./BaseTitle.md)：滚动区域的区块标题。
+
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+/** 调整滚动速度与行高演示 */
+const textDuration = ref(12)
+const textHeight = ref(36)
+
+/** 放在 flex 布局中自适应宽度演示 */
+const flexWidth = ref(420)
+
+/** 多条公告轮播演示 */
+const noticeList = [
+	'2026 年 12 月考勤周期为 12-01 至 12-31，请各部门在本月最后一个工作日前完成异常处理。',
+	'排班发布后将在次日凌晨生效，请在发布前确认班次信息。',
+	'打卡数据以考勤机记录为准，异常数据需在当月内处理。'
+]
+const noticeIndex = ref(0)
+const noticeAuto = ref(true)
+let noticeTimer: number | undefined
+
+function stopNoticeTimer(): void {
+	if (noticeTimer) {
+		window.clearInterval(noticeTimer)
+		noticeTimer = undefined
+	}
+}
+
+function startNoticeTimer(): void {
+	stopNoticeTimer()
+	noticeTimer = window.setInterval(() => {
+		noticeIndex.value = (noticeIndex.value + 1) % noticeList.length
+	}, 4000)
+}
+
+function prevNotice(): void {
+	noticeIndex.value = (noticeIndex.value - 1 + noticeList.length) % noticeList.length
+	if (noticeAuto.value) startNoticeTimer()
+}
+
+function nextNotice(): void {
+	noticeIndex.value = (noticeIndex.value + 1) % noticeList.length
+	if (noticeAuto.value) startNoticeTimer()
+}
+
+function toggleNoticeAuto(): void {
+	noticeAuto.value = !noticeAuto.value
+	if (noticeAuto.value) startNoticeTimer()
+	else stopNoticeTimer()
+}
+
+onMounted(() => startNoticeTimer())
+onBeforeUnmount(() => stopNoticeTimer())
+</script>

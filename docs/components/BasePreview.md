@@ -4,7 +4,7 @@
 
 ## 在线预览
 
-> BasePreview 依赖 PDF / Word / Excel / 视频预览库（可选 peer 依赖），文档站不内置这些重依赖，因此本节不提供内嵌演示，改为接入说明。
+> BasePreview 依赖 PDF / Word / Excel / 视频预览库（可选 peer 依赖），文档站不内置这些重依赖；基础接入以说明为主，进阶用法中的图片 / iframe 提供内嵌演示，PDF / Office / 视频仅演示分发结果。
 
 **接入准备**：先按需要的文件类型安装对应依赖（不用的类型不必安装）：
 
@@ -56,6 +56,25 @@ const file = { fileUrl: 'https://example.com/files/report.pdf', fileName: '考�
 
 无需判断类型，`createPreview` 会按扩展名选择预览组件；不支持的扩展名会弹确认框引导下载：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-button @click="previewAttachment(demoAttachFiles[0])">查看 考勤统计.png</el-button>
+			<el-button @click="previewAttachment(demoAttachFiles[1])">查看 考勤月报.pdf</el-button>
+			<el-button @click="previewAttachment(demoAttachFiles[2])">查看 说明文档.txt</el-button>
+		</div>
+		<div class="demo-tip">{{ attachTip }}</div>
+		<ImagePreview
+			v-if="imagePreviewTarget"
+			:url="imagePreviewTarget.attachUrl"
+			:name="imagePreviewTarget.attachName"
+			@closed="imagePreviewTarget = null"
+		/>
+	</div>
+</ClientOnly>
+
+> 文档站未内置 PDF / Office / 视频重依赖：本页只用无依赖的图片与 iframe 预览做真实交互，其余类型仅演示按扩展名的分发结果。
+
 ```ts
 import { createPreview } from 'hr-base-components-vue3/preview'
 
@@ -76,6 +95,20 @@ function openAttachment(row: { attachUrl: string; attachName: string }) {
 
 `limit` 仅对 PDF 生效：为 `true` 时走 `pdf-vue3` 分页组件（带页码器、翻页与跳页），否则走 `@js-preview/pdf` 整篇滚动预览；两者都带「保存」按钮：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-switch
+				v-model="pdfLimit"
+				active-text="limit: true"
+				inactive-text="limit: false"
+			/>
+			<el-button @click="resolvePdfMode">解析 PDF 预览方式</el-button>
+		</div>
+		<div class="demo-tip">{{ pdfModeTip }}</div>
+	</div>
+</ClientOnly>
+
 ```ts
 // 分页翻看（依赖 pdf-vue3）
 createPreview({ fileUrl, fileName: '考勤月报.pdf', limit: true })
@@ -87,6 +120,22 @@ createPreview({ fileUrl, fileName: '考勤月报.pdf' })
 ### 3. iframe 内嵌与 window 新窗口
 
 `type` 优先于扩展名判定：不需要解析文件，直接把地址交给浏览器：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-button @click="openIframePreview">iframe 内嵌预览（data: 示例页）</el-button>
+			<el-button @click="openWindowPreview">window 新窗口打开（示例地址）</el-button>
+		</div>
+		<div class="demo-tip">{{ frameTip }}</div>
+		<IframePreview
+			v-if="iframeTarget"
+			:url="iframeTarget.attachUrl"
+			:name="iframeTarget.attachName"
+			@closed="iframeTarget = null"
+		/>
+	</div>
+</ClientOnly>
 
 ```ts
 // iframe 内嵌：适合第三方提供的预览页 / 可直接打开的地址（相对地址可用）
@@ -214,3 +263,87 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 - [useDialog](../hooks/useDialog.md)：命令式弹窗方案，适合把「预览 + 操作」封装为一个内容组件；
 - [BaseEmpty](./BaseEmpty.md)：预览地址为空时 `PreviewShell` 展示的空态；
 - [BaseTable](./BaseTable.md)：附件列表中用列插槽放「查看附件」按钮。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
+// 文档站未安装 PDF / Office / 视频重依赖，这里直接复用无依赖的图片 / iframe 预览外壳做安全占位
+import ImagePreview from '../../src/components/BasePreview/components/image.vue'
+import IframePreview from '../../src/components/BasePreview/components/iframe.vue'
+import { getFileExtension, isImage, resolveFileName } from '../../src/components/BasePreview/utils'
+
+interface DemoAttachFile {
+	attachUrl: string
+	attachName: string
+}
+
+/** 图片地址用 data: 内联，避免依赖外部资源 */
+const demoImageUrl =
+	'data:image/svg+xml;charset=utf-8,' +
+	encodeURIComponent(
+		'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#ecf5ff"/><text x="320" y="180" font-family="sans-serif" font-size="24" text-anchor="middle" fill="#409eff">图片预览演示（考勤统计.png）</text></svg>'
+	)
+
+/** iframe 示例页同样内联，不依赖外部服务 */
+const demoIframeUrl =
+	'data:text/html;charset=utf-8,' +
+	encodeURIComponent(
+		'<html><body style="font-family: sans-serif; padding: 24px"><h2>iframe 内嵌预览</h2><p>该页面由 data: 地址提供，未依赖任何外部服务；关闭弹窗即可结束预览。</p></body></html>'
+	)
+
+/** 按扩展名自动分发演示：图片真实打开，其余类型只演示分发结果 */
+const demoAttachFiles: DemoAttachFile[] = [
+	{ attachUrl: demoImageUrl, attachName: '考勤统计.png' },
+	{ attachUrl: 'https://example.com/files/attendance-report.pdf', attachName: '考勤月报.pdf' },
+	{ attachUrl: 'https://example.com/files/readme.txt', attachName: '说明文档.txt' }
+]
+const attachTip = ref('（点击按钮查看按扩展名分发的结果）')
+const imagePreviewTarget = ref<DemoAttachFile | null>(null)
+
+function previewAttachment(file: DemoAttachFile): void {
+	const resolvedName = resolveFileName(file.attachName, file.attachUrl)
+	const extension = getFileExtension(resolvedName)
+	const prefix = `文件名：${resolvedName || '（无法解析）'}；`
+	if (isImage(extension)) {
+		imagePreviewTarget.value = { attachUrl: file.attachUrl, attachName: resolvedName }
+		attachTip.value = `${prefix}扩展名 ${extension} → 图片预览（本页已真实打开预览弹窗）`
+		return
+	}
+	if (extension === 'pdf') {
+		attachTip.value = `${prefix}扩展名 pdf → PDF 整篇预览（需 @js-preview/pdf，文档站未安装，仅演示分发结果）`
+		return
+	}
+	attachTip.value = `${prefix}扩展名 ${extension || '无'} → 不支持的扩展名，弹确认框引导下载`
+	ElMessageBox.confirm('该文件暂不支持在线预览，是否下载后查看此文件?', '提示', { type: 'warning' })
+		.then(() => {
+			attachTip.value = `${prefix}已确认下载（示例不实际打开新窗口）`
+		})
+		.catch(() => {
+			attachTip.value = `${prefix}已取消下载`
+		})
+}
+
+/** PDF limit 分发演示 */
+const pdfLimit = ref(true)
+const pdfModeTip = ref('切换 limit 后点击「解析 PDF 预览方式」查看分发结果')
+
+function resolvePdfMode(): void {
+	pdfModeTip.value = pdfLimit.value
+		? 'limit: true → pdf-page.vue（pdf-vue3 分页预览，带页码器；文档站未安装依赖，仅演示分发结果）'
+		: 'limit: false → pdf.vue（@js-preview/pdf 整篇滚动预览；文档站未安装依赖，仅演示分发结果）'
+}
+
+/** iframe / window 演示 */
+const iframeTarget = ref<DemoAttachFile | null>(null)
+const frameTip = ref('（点击按钮体验 iframe 内嵌 / 新窗口）')
+
+function openIframePreview(): void {
+	iframeTarget.value = { attachUrl: demoIframeUrl, attachName: '内嵌示例页' }
+	frameTip.value = 'type: iframe → iframe.vue：弹窗内嵌 data: 示例页（同源地址会收紧 sandbox，跨域地址保留 allow-same-origin）'
+}
+
+function openWindowPreview(): void {
+	window.open('https://example.com', '_blank', 'noopener,noreferrer')
+	frameTip.value = "type: window → window.open(fileUrl, '_blank', 'noopener,noreferrer')，已在浏览器新窗口打开示例地址"
+}
+</script>

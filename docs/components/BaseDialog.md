@@ -89,9 +89,38 @@ async function handleConfirm(done: () => void) {
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 异步保存 + 防重复提交
 
 `confirm` 入参 `done` 就是关闭函数。组件在回调返回前把确定按钮置为 `loading` 并忽略重复点击，因此不必自己加 `saving` 状态：
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-button
+			type="primary"
+			@click="asyncVisible = true"
+		>
+			打开新增弹窗
+		</el-button>
+		<BaseDialog
+			v-model="asyncVisible"
+			title="新增班次"
+			width="540px"
+			confirm-text="保存"
+			:confirm="handleAsyncConfirm"
+		>
+			<el-form label-width="80px">
+				<el-form-item label="班次名称">
+					<el-input v-model="asyncForm.name" />
+				</el-form-item>
+			</el-form>
+		</BaseDialog>
+		<div class="demo-tip">
+			模拟保存耗时约 600ms，期间确定按钮 loading；连点只执行一次回调。confirm 回调已执行 {{ asyncConfirmCount }} 次
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -126,6 +155,36 @@ async function handleConfirm(done: () => void): Promise<void> {
 ### 2. 有未保存内容时拦截关闭
 
 组件通过 `beforeClose` 固定接管所有关闭入口，因此「关闭前二次确认」需要自己接管底部按钮：隐藏默认按钮，用 `footer` 插槽提供按钮，在取消时弹确认框：
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-button @click="openGuardDialog">打开编辑弹窗</el-button>
+		<BaseDialog
+			v-model="guardVisible"
+			title="编辑班次"
+			:show-close="false"
+			:show-confirm="false"
+		>
+			<el-form label-width="80px">
+				<el-form-item label="班次名称">
+					<el-input v-model="guardForm.name" />
+				</el-form-item>
+			</el-form>
+			<template #footer>
+				<el-button @click="handleGuardCancel">取消</el-button>
+				<el-button
+					type="primary"
+					@click="handleGuardSave"
+				>
+					保存
+				</el-button>
+			</template>
+		</BaseDialog>
+		<div class="demo-tip">
+			修改名称后点「取消」会先弹确认框；当前内容{{ guardDirty ? '已修改' : '未修改' }}。注意右上角 × 仍会直接关闭，不会走二次确认
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -175,6 +234,30 @@ async function handleCancel(): Promise<void> {
 
 `fullscreen` 透传给 `el-dialog`；内容区仍是内置的 `el-scrollbar`，超出窗口高度的部分自动出现滚动条：
 
+<ClientOnly>
+	<div class="demo-block">
+		<el-button @click="fullVisible = true">查看导入明细</el-button>
+		<div style="margin-top: 8px">
+			<el-button @click="shuffleFullRows">换一批明细</el-button>
+		</div>
+		<BaseDialog
+			v-model="fullVisible"
+			:title="'导入明细（共 ' + fullRows.length + ' 条）'"
+			fullscreen
+			:show-confirm="false"
+			close-text="关闭"
+		>
+			<el-table :data="fullRows" max-height="100%">
+				<el-table-column prop="rowNo" label="行号" width="80" />
+				<el-table-column prop="message" label="失败原因" />
+			</el-table>
+		</BaseDialog>
+		<div class="demo-tip">
+			全屏弹窗内容区仍是 el-scrollbar；当前演示 {{ fullRows.length }} 条失败明细，「换一批明细」会更新表格数据
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -186,7 +269,7 @@ const detailList = ref<{ rowNo: number; message: string }[]>([])
 <template>
 	<el-button @click="visible = true">查看导入明细</el-button>
 	<BaseDialog v-model="visible" title="导入明细（共 1280 条）" fullscreen :show-confirm="false" close-text="关闭">
-		<el-table :data="detailList" height="100%">
+		<el-table :data="detailList" max-height="100%">
 			<el-table-column prop="rowNo" label="行号" width="80" />
 			<el-table-column prop="message" label="失败原因" />
 		</el-table>
@@ -311,7 +394,8 @@ function logHeight(): void {
 - [BaseTitle](./BaseTitle.md)：弹窗内容中需要区块标题时使用。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const visible = ref(false)
 const form = ref({ name: '早班 08:00-17:00', dept: '人力资源部' })
@@ -321,4 +405,65 @@ async function handleConfirm(done: () => void) {
 	await new Promise((resolve) => setTimeout(resolve, 300))
 	done()
 }
+
+/** 异步保存 + 防重复提交演示 */
+const asyncVisible = ref(false)
+const asyncForm = ref({ name: '新增班次 A' })
+const asyncConfirmCount = ref(0)
+
+async function handleAsyncConfirm(done: () => void): Promise<void> {
+	asyncConfirmCount.value++
+	await new Promise((resolve) => setTimeout(resolve, 600))
+	ElMessage.success('保存成功')
+	done()
+}
+
+/** 未保存内容拦截关闭演示 */
+const guardVisible = ref(false)
+const guardForm = ref({ name: '早班 08:00-17:00' })
+const guardInitial = ref(JSON.stringify(guardForm.value))
+const guardDirty = computed(() => JSON.stringify(guardForm.value) !== guardInitial.value)
+
+function openGuardDialog(): void {
+	guardForm.value = { name: '早班 08:00-17:00' }
+	guardInitial.value = JSON.stringify(guardForm.value)
+	guardVisible.value = true
+}
+
+function handleGuardSave(): void {
+	ElMessage.success('已保存')
+	guardVisible.value = false
+}
+
+async function handleGuardCancel(): Promise<void> {
+	if (!guardDirty.value) {
+		guardVisible.value = false
+		return
+	}
+	try {
+		await ElMessageBox.confirm('内容尚未保存，确定关闭？', '提示')
+		guardVisible.value = false
+	} catch {
+		// 用户取消，保持弹窗打开
+	}
+}
+
+/** 全屏查看长内容演示 */
+const fullVisible = ref(false)
+const fullBatch = ref(0)
+const fullRows = ref<Array<{ rowNo: number; message: string }>>([])
+
+function buildFullRows(batch: number): Array<{ rowNo: number; message: string }> {
+	return Array.from({ length: 30 }, (_, index) => ({
+		rowNo: batch * 100 + index + 2,
+		message: ['工号不存在', '日期格式错误', '部门编码无效'][index % 3]
+	}))
+}
+
+function shuffleFullRows(): void {
+	fullBatch.value++
+	fullRows.value = buildFullRows(fullBatch.value)
+}
+
+shuffleFullRows()
 </script>

@@ -54,6 +54,45 @@ const permissionStore = usePermissionStore()
 
 `type` 控制「满足其一」还是「全部满足」，`matchType` 控制比对哪个字段（示例中 `treeData` 已在 `<script setup>` 内声明）：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseAuth
+			:permission="['attendance:export', 'attendance:exportAll']"
+			:type="3"
+			:tree-data="authComboTree"
+		>
+			<el-button>导出（任一满足）</el-button>
+		</BaseAuth>
+		<BaseAuth
+			:permission="['attendance:edit', 'attendance:audit']"
+			:type="2"
+			:tree-data="authComboTree"
+		>
+			<el-button>审批并修改（全部满足）</el-button>
+		</BaseAuth>
+		<BaseAuth
+			:permission="['ATT_EXPORT']"
+			match-type="url"
+			:tree-data="authComboTree"
+		>
+			<el-button>按 url 匹配 ATT_EXPORT</el-button>
+		</BaseAuth>
+		<BaseAuth
+			:permission="['ATT_EXPORT']"
+			match-type="code"
+			:tree-data="authComboTree"
+		>
+			<el-button>导出（按 code）</el-button>
+		</BaseAuth>
+		<div style="margin-top: 8px">
+			<el-button @click="authGrantAudit = !authGrantAudit">
+				切换 audit 权限（当前{{ authGrantAudit ? '已授予' : '未授予' }}）
+			</el-button>
+		</div>
+		<div class="demo-tip">{{ authComboTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <template>
 	<!-- 两个权限满足其一（type=3；只传一个标识时与 type=1 等价） -->
@@ -76,6 +115,33 @@ const permissionStore = usePermissionStore()
 ### 权限树异步加载
 
 `treeData` 是响应式的，加载完成后显隐自动重算，无需手动刷新：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseAuth
+			:permission="['attendance:export']"
+			:tree-data="authAsyncTree"
+			:system-code="authAsyncSystemCode"
+		>
+			<el-button type="primary">导出</el-button>
+		</BaseAuth>
+		<div style="margin-top: 8px">
+			<el-button
+				:loading="authAsyncLoading"
+				@click="loadAuthTree"
+			>
+				模拟异步加载权限树
+			</el-button>
+			<el-button
+				:disabled="authAsyncLoading"
+				@click="resetAuthTree"
+			>
+				清空权限树
+			</el-button>
+		</div>
+		<div class="demo-tip">{{ authAsyncTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -103,6 +169,34 @@ onMounted(async () => {
 ### 在组件外复用匹配规则
 
 `checkPermissionCodes` 与组件使用同一套规则，可在路由守卫、表格列、导出拦截中复用：
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-select
+			v-model="authCheckCode"
+			style="width: 320px"
+			placeholder="选择要校验的权限标识"
+		>
+			<el-option
+				label="attendance:export（url / code 都有）"
+				value="attendance:export"
+			/>
+			<el-option
+				label="ATT_EXPORT（仅 permissionCode）"
+				value="ATT_EXPORT"
+			/>
+			<el-option
+				label="attendance:delete（不存在）"
+				value="attendance:delete"
+			/>
+		</el-select>
+		<div style="margin-top: 8px">
+			<el-button @click="runAuthCheck('url')">按 permissionUrl 校验</el-button>
+			<el-button @click="runAuthCheck('code')">按 permissionCode 校验</el-button>
+		</div>
+		<div class="demo-tip">{{ authCheckTip }}</div>
+	</div>
+</ClientOnly>
 
 ```ts
 import { checkPermissionCodes } from 'hr-base-components-vue3'
@@ -137,7 +231,8 @@ router.beforeEach((to) => {
 | type | `string \| number` | `1` | 匹配模式：`1` 任一满足、`2` 全部满足、`3` 任一满足；其他值一律判定为无权限 |
 | matchType | `'url' \| 'code'` | `'url'` | 匹配字段：`url` 比对节点 `permissionUrl`，`code` 比对节点 `permissionCode`；validator 仅放行这两个值，非 `'code'` 一律按 `permissionUrl` 匹配 |
 | treeData | `PermissionNode[]` | `[]` | 权限树；匹配时始终递归 `children`（任意层级命中即算命中） |
-| systemCode | `string` | `undefined` | 当前系统标识；传入时只匹配 `systemCode` 相同的节点，未声明该字段的节点不参与匹配；整棵树都没有该字段时降级为不过滤并告警 |
+| systemCode | `string` | `undefined` | 当前系统标识；传入时只匹配 `systemCode` 相同的节点，未声明该字段的节点不参与匹配；整棵树都没有该字段时默认降级为不过滤并告警（见 `strictSystemCode`） |
+| strictSystemCode | `boolean` | `false` | 严格系统隔离：传了 `systemCode` 但整棵树没有任何 `systemCode` 字段时按无权限处理（fail-close，按钮全部隐藏），防止多系统权限混树时同码跨系统命中；默认 `false` 保持降级不过滤的兼容行为 |
 
 `PermissionNode` 结构（`src/utils/permission.ts`）：
 
@@ -177,6 +272,8 @@ interface HasPermissionOptions {
 	codes: string[]
 	type: string | number
 	matchType: 'url' | 'code'
+	/** 严格系统隔离：树缺少 systemCode 字段时 fail-close；缺省降级不过滤 */
+	strictSystemCode?: boolean
 }
 
 function checkPermissionCodes(
@@ -206,7 +303,8 @@ function checkPermissionCodes(
 ## 行为与状态
 
 - **响应式重算**：显隐由 `computed` 计算，`permission` / `type` / `matchType` / `treeData` / `systemCode` 任一变化都会重新判定；权限树异步到达后按钮自动出现。
-- **systemCode 降级**：传了 `systemCode` 但整棵树没有任何节点声明 `systemCode` 字段时，组件会忽略系统过滤（避免所有按钮被静默隐藏）并 `console.warn('[hr-base-components-vue3] 权限树未提供 systemCode 字段，已忽略 systemCode 过滤条件')`；该告警是模块级标记，同一页面多个 `BaseAuth` 只打印一次，刷新页面后才会再次提示。
+- **systemCode 降级（默认）**：传了 `systemCode` 但整棵树没有任何节点声明 `systemCode` 字段时，组件会忽略系统过滤（避免所有按钮被静默隐藏）并 `console.warn('[hr-base-components-vue3] 权限树未提供 systemCode 字段，已忽略 systemCode 过滤条件（可传 strictSystemCode 改为 fail-close）')`；该告警是模块级标记，同一页面多个 `BaseAuth` 只打印一次，刷新页面后才会再次提示。
+- **systemCode 严格模式**：`strictSystemCode`（或 `checkPermissionCodes` 选项里的 `strictSystemCode: true`）开启后，同样场景改为 fail-close——一律判定无权限并 `console.warn`，适合权限树本应分层、缺失 `systemCode` 视为配置错误的宿主。
 - **部分节点缺字段的风险**：只要树中**存在**任意一个节点声明了 `systemCode`，系统过滤即生效，此时未声明 `systemCode` 的节点一律不参与匹配。若权限树只给部分节点加了该字段，会出现按钮意外隐藏，建议整棵树统一补齐字段或统一不传 `systemCode`。
 - **DOM 结构**：命中时渲染 `div.authBtn`（`display: inline-block; margin-right: 10px`，最后一个无右边距）；未命中时整个 `div` 不渲染，`class` / `style` 等透传属性也随之不输出。
 - **按钮间距**：相邻间距依赖 DOM 兄弟关系，插槽内容不带本组件 scope id，因此额外提供非 scoped 规则 `.el-button + .authBtn`、`.authBtn + .el-button`（均以 `.authBtn` 限定，不会外溢），给 `el-button` 与 `BaseAuth` 之间补 10px 左边距；插槽内如果不是 `el-button`，不会命中这条规则。
@@ -231,6 +329,9 @@ function checkPermissionCodes(
 - 组件外判定所用工具函数 `checkPermissionCodes` 见本页「适配器与数据约定」。
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { checkPermissionCodes, type PermissionNode } from '../../src/index'
+
 const treeData = [
 	{
 		permissionUrl: 'attendance:query',
@@ -238,4 +339,74 @@ const treeData = [
 		children: [{ permissionUrl: 'attendance:export', permissionCode: 'attendance:export' }]
 	}
 ]
+
+/** 进阶 1：多权限组合与按 code 匹配演示 */
+const authGrantAudit = ref(false)
+const authComboTree = computed<PermissionNode[]>(() => {
+	const nodes: PermissionNode[] = [
+		{
+			permissionUrl: 'attendance:query',
+			permissionCode: 'attendance:query',
+			children: [
+				{ permissionUrl: 'attendance:export', permissionCode: 'attendance:export' },
+				{ permissionUrl: 'attendance:edit', permissionCode: 'attendance:edit' },
+				{ permissionUrl: 'attendance:exportByCode', permissionCode: 'ATT_EXPORT' }
+			]
+		}
+	]
+	if (authGrantAudit.value) {
+		nodes.push({ permissionUrl: 'attendance:audit', permissionCode: 'attendance:audit' })
+	}
+	return nodes
+})
+const authComboTip = computed(
+	() =>
+		`type=3：export 命中其一即显示；type=2：${
+			authGrantAudit.value ? 'edit + audit 全部命中，按钮已显示' : '缺少 audit，按钮保持隐藏'
+		}；ATT_EXPORT 节点只有 permissionCode，url 匹配隐藏、code 匹配显示`
+)
+
+/** 进阶 2：权限树异步加载演示 */
+const authAsyncTree = ref<PermissionNode[]>([])
+const authAsyncSystemCode = ref<string>()
+const authAsyncLoading = ref(false)
+const authAsyncTip = ref('treeData 为 []：导出按钮保持隐藏，不会先渲染再消失')
+let authAsyncToken = 0
+
+async function loadAuthTree(): Promise<void> {
+	const token = ++authAsyncToken
+	authAsyncLoading.value = true
+	authAsyncTip.value = '权限树加载中…（按钮保持隐藏）'
+	await new Promise((resolve) => setTimeout(resolve, 600))
+	if (token !== authAsyncToken) return
+	authAsyncTree.value = [
+		{ systemCode: 'attendance', permissionUrl: 'attendance:export', permissionCode: 'attendance:export' }
+	]
+	authAsyncSystemCode.value = 'attendance'
+	authAsyncLoading.value = false
+	authAsyncTip.value = '权限树已加载（systemCode=attendance），导出按钮自动出现'
+}
+
+function resetAuthTree(): void {
+	authAsyncToken += 1
+	authAsyncLoading.value = false
+	authAsyncTree.value = []
+	authAsyncSystemCode.value = undefined
+	authAsyncTip.value = '权限树已清空：响应式重算后按钮立即隐藏'
+}
+
+/** 进阶 3：在组件外复用匹配规则演示 */
+const authCheckCode = ref('attendance:export')
+const authCheckTip = ref('选择权限标识后点击校验按钮，查看 checkPermissionCodes 的结果')
+
+function runAuthCheck(matchType: 'url' | 'code'): void {
+	const result = checkPermissionCodes(authComboTree.value, undefined, {
+		codes: [authCheckCode.value],
+		type: 1,
+		matchType
+	})
+	authCheckTip.value = `${matchType} 匹配 ${authCheckCode.value}：${
+		result ? 'true（路由守卫放行）' : 'false（路由守卫拦截）'
+	}`
+}
 </script>

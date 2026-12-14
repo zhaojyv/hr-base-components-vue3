@@ -39,9 +39,26 @@ const recordList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 异常标记（缺卡 / 迟到 / 早退）
 
 状态字段为任意真值即显示对应红色文字，位置固定：上班缺卡在时间前，迟到在上班时间后，早退在下班时间后，下班缺卡在最后：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTimeRecordCell :list="markRecordList" />
+		<div style="margin-top: 8px">
+			<el-checkbox-group v-model="markFlags" size="small">
+				<el-checkbox value="late">迟到</el-checkbox>
+				<el-checkbox value="early">早退</el-checkbox>
+				<el-checkbox value="missIn">上班缺卡</el-checkbox>
+				<el-checkbox value="missOut">下班缺卡</el-checkbox>
+			</el-checkbox-group>
+		</div>
+		<div class="demo-tip">当前标记：{{ markTip }}；状态字段为任意真值即显示对应红色文字，位置固定。</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <!-- 渲染为：08:32 迟到 - 16:40 早退 -->
@@ -55,6 +72,23 @@ const recordList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:
 ### 2. 可点击的蓝色明细入口
 
 `blue-text` 让时间文案使用品牌紫（`#9547ec`）；不加则保持默认文字色。点击行时抛出 `click`，日期行数据由父级闭包带入：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTimeRecordCell
+			:list="detailRecordList"
+			:blue-text="blueTextEnabled"
+			@click="handleDetailClick"
+		/>
+		<div style="margin-top: 8px">
+			<el-button size="small" @click="blueTextEnabled = !blueTextEnabled">切换 blue-text</el-button>
+			<el-button size="small" @click="resetDetailClick">重置点击次数</el-button>
+		</div>
+		<div class="demo-tip">
+			一次点击只抛一个 click（不带参数），演示累计点击 {{ detailClickCount }} 次；当前{{ blueTextEnabled ? '开启 blue-text（品牌紫 #9547ec）' : '使用默认文字色' }}，点击任一时间行触发。
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <BaseTimeRecordCell :list="row.clockTimeList" blue-text @click="openClockDetail(row)" />
@@ -70,6 +104,25 @@ function openClockDetail(row: AttendanceRow) {
 ### 3. 多行打卡记录
 
 `list` 每项渲染一行（`.cp` 行），适用于一天多次打卡（午休打两次卡）：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTimeRecordCell :list="multiRecordList" />
+		<div style="margin-top: 8px">
+			<el-button
+				size="small"
+				:disabled="multiRecordList.length >= 4"
+				@click="appendOvertimeRow"
+			>
+				追加加班打卡行
+			</el-button>
+			<el-button size="small" @click="resetMultiRecord">重置为两行</el-button>
+		</div>
+		<div class="demo-tip">
+			当前 {{ multiRecordList.length }} 行（每项一行）；跨天时间串自动显示「次日」，上班时间缺失时留空。
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <BaseTimeRecordCell
@@ -124,15 +177,16 @@ function openClockDetail(row: AttendanceRow) {
 
 **渲染结构**（每行）：
 
-```
+```text
 [缺卡] 上班时间 [迟到]  -  [次日] 下班时间 [早退]  [缺卡]
 ```
 
 - `list` 为空（或 `null` / `undefined`）→ 单元格显示占位符 `-`；
+- 用户点击任一时间行触发 click；每行 `role="button"`，支持 Enter / Space 键盘触发；
 - 时间按 `HH:mm` 格式化；**缺失时留空**（与 [BaseShiftTimeCell](./BaseShiftTimeCell.md) 不同，这里不填 `-`），例如上班无打卡但有下班卡时渲染为「缺卡 - 17:00」；
 - 时间与 `-` 之间用 `&nbsp;` 固定间隔（`上班时间&nbsp;-&nbsp;下班时间`），保证红色标记与时间不粘连；
 - 状态字段为任意真值即显示（接口常用 `1` / `true`）；
-- 时间串需可被 dayjs 解析，否则格式化为 `Invalid Date`。
+- 时间串需可被 dayjs 解析；非法时间串与缺失一样留空，不会输出 `Invalid Date`。
 
 **跨天「次日」规则**：与 `BaseShiftTimeCell` 共用 `src/utils/timeRange.ts` 的 `isNextDay`，要求**完整日期时间串**（`2026-12-01 22:00:00` → `2026-12-02 06:00:00` 显示 `22:00 - 次日 06:00`）；纯 `HH:mm` 缺少日期信息，不做字符串兜底，判为非跨天；任一端为空或非法时间串同样返回 `false`。
 
@@ -168,6 +222,8 @@ function openClockDetail(row: AttendanceRow) {
 - [useDialog](../hooks/useDialog.md)：在 `@click` 中用命令式弹窗打开详情。
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 /** 打卡时间段：正常、迟到/早退、跨天与上班缺卡四种情况 */
 const recordList = [
 	{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:00:00' },
@@ -175,4 +231,60 @@ const recordList = [
 	{ startTime: '2026-12-01 22:00:00', endTime: '2026-12-02 06:00:00' },
 	{ startTime: '', endTime: '2026-12-01 17:00:00', missInCardStatus: 1 }
 ]
+
+/** 异常标记演示：勾选状态字段即时切换红色标记 */
+const markFlags = ref<string[]>(['late', 'early'])
+const markLabelMap: Record<string, string> = {
+	late: '迟到',
+	early: '早退',
+	missIn: '上班缺卡',
+	missOut: '下班缺卡'
+}
+const markRecordList = computed(() => [
+	{
+		startTime: '2026-12-01 08:32:00',
+		endTime: '2026-12-01 16:40:00',
+		lateStatus: markFlags.value.includes('late') ? 1 : 0,
+		leaveEarlyStatus: markFlags.value.includes('early') ? 1 : 0,
+		missInCardStatus: markFlags.value.includes('missIn') ? 1 : 0,
+		missOutCardStatus: markFlags.value.includes('missOut') ? 1 : 0
+	}
+])
+const markTip = computed(() =>
+	markFlags.value.length ? markFlags.value.map((flag) => markLabelMap[flag]).join('、') : '无异常（正常打卡）'
+)
+
+/** 可点击的蓝色明细入口演示 */
+const blueTextEnabled = ref(true)
+const detailClickCount = ref(0)
+const detailRecordList = [
+	{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:00:00' },
+	{ startTime: '2026-12-01 08:32:00', endTime: '2026-12-01 17:00:00', lateStatus: 1 }
+]
+
+function handleDetailClick(): void {
+	detailClickCount.value += 1
+}
+
+function resetDetailClick(): void {
+	detailClickCount.value = 0
+}
+
+/** 多行打卡记录演示 */
+const multiRecordList = ref([
+	{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 12:00:00' },
+	{ startTime: '2026-12-01 13:00:00', endTime: '2026-12-02 00:30:00' }
+])
+
+function appendOvertimeRow(): void {
+	if (multiRecordList.value.length >= 4) return
+	multiRecordList.value.push({ startTime: '2026-12-02 19:00:00', endTime: '2026-12-03 00:30:00' })
+}
+
+function resetMultiRecord(): void {
+	multiRecordList.value = [
+		{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 12:00:00' },
+		{ startTime: '2026-12-01 13:00:00', endTime: '2026-12-02 00:30:00' }
+	]
+}
 </script>

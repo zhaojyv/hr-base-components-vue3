@@ -62,9 +62,29 @@
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 用 BaseIcon 替换默认色块
 
 `icon` 插槽提供内容后不再渲染左侧色块；图标容器固定 `20×20` 并水平垂直居中，[BaseIcon](./BaseIcon.md) 的默认尺寸正好适配：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTitle title="文件列表">
+			<template #icon>
+				<BaseIcon :icon="titleIcon" :size="18" />
+			</template>
+		</BaseTitle>
+		<div style="margin-top: 8px">
+			<el-radio-group v-model="titleIcon" size="small">
+				<el-radio-button value="PDF">PDF</el-radio-button>
+				<el-radio-button value="DOCX">DOCX</el-radio-button>
+				<el-radio-button value="book">book</el-radio-button>
+			</el-radio-group>
+		</div>
+		<div class="demo-tip">当前图标：{{ titleIcon }}；提供 icon 插槽后左侧色块不再渲染，图标容器固定 20×20 居中。</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -79,6 +99,21 @@
 ### 2. 卡片内的区块标题 + 操作区
 
 放进 [BaseCard](./BaseCard.md) 时，标题自带的 `15px` 底部间距就是标题与内容的间距：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseCard>
+			<BaseTitle title="考勤规则">
+				<template #action>
+					<el-button link type="primary" @click="reloadTitleCard">刷新</el-button>
+					<el-button link type="primary" @click="editTitleCard">编辑</el-button>
+				</template>
+			</BaseTitle>
+			<div>{{ titleCardContent }}</div>
+		</BaseCard>
+		<div class="demo-tip">{{ titleCardTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -97,6 +132,22 @@
 ### 3. 默认插槽自定义标题内容
 
 默认插槽优先级高于 `title`，适合「标题 + 数量徽标」这类组合；`action` 插槽仍可同时使用：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTitle title="（title 属性会被默认插槽覆盖）">
+			<span>排班列表</span>
+			<el-tag type="primary" size="small" style="margin-left: 8px">{{ staffCount }} 人</el-tag>
+			<template #action>
+				<el-button size="small" @click="staffCount += 8">新增 8 人</el-button>
+				<el-button size="small" @click="handleStaffExport">导出</el-button>
+			</template>
+		</BaseTitle>
+		<div class="demo-tip">
+			默认插槽优先于 title 属性；徽标当前 {{ staffCount }} 人，「导出」已点击 {{ staffExportCount }} 次{{ staffExportTip ? `（${staffExportTip}）` : '' }}。
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -175,3 +226,40 @@
 - [BaseCard](./BaseCard.md)：区块标题最常出现的容器；
 - [BaseAction](./BaseAction.md)：页面级操作栏（`BaseTitle` 的 `action` 适合区块级操作）；
 - [BasePage](./BasePage.md)：页面容器。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+/** 用 BaseIcon 替换默认色块演示 */
+const titleIcon = ref('PDF')
+
+/** 卡片内的区块标题 + 操作区演示 */
+const titleCardRefreshCount = ref(0)
+const titleCardTip = ref('点击标题右侧的「刷新 / 编辑」查看交互反馈')
+const titleCardContent = computed(
+	() => `2026 年 12 月考勤规则已生效，涉及 3 个部门、128 名员工（第 ${titleCardRefreshCount.value + 1} 次加载）。`
+)
+
+function formatNow(): string {
+	return new Date().toLocaleTimeString('zh-CN', { hour12: false })
+}
+
+function reloadTitleCard(): void {
+	titleCardRefreshCount.value += 1
+	titleCardTip.value = `已刷新（模拟）：${formatNow()} 重新加载考勤规则`
+}
+
+function editTitleCard(): void {
+	titleCardTip.value = `已打开编辑（模拟），操作时间 ${formatNow()}`
+}
+
+/** 默认插槽自定义标题内容演示 */
+const staffCount = ref(128)
+const staffExportCount = ref(0)
+const staffExportTip = ref('')
+
+function handleStaffExport(): void {
+	staffExportCount.value += 1
+	staffExportTip.value = `已模拟导出 ${staffCount.value} 人排班`
+}
+</script>

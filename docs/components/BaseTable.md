@@ -90,6 +90,28 @@ onMounted(() => {
 
 `selectionMode="single"` 会隐藏表头全选框，并在勾选新行时逐行取消其它行；父级通过 `select` 事件只会拿到当前行。
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTable
+			ref="singleTableRef"
+			:api="mockTableApi"
+			:columns="columns"
+			show-selection
+			selection-mode="single"
+			@select="handleSingleSelect"
+		>
+			<template #toolbar>
+				<el-button :disabled="!singleSelectedRow" @click="clearSingleSelection">清空选择</el-button>
+				<el-button type="primary" :disabled="!singleSelectedRow" @click="editSingleRow">编辑选中行</el-button>
+			</template>
+			<template #operate="{ row }">
+				<el-button link type="primary" @click="viewSingleRow(row)">查看</el-button>
+			</template>
+		</BaseTable>
+		<div class="demo-tip">{{ singleTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -129,6 +151,21 @@ function clearSelection(): void {
 
 `children` 递归渲染为多级表头；`required` 在表头渲染红色星号；`warningKey` 指向行内的预警数组字段（支持 `a.b.c` 路径），有预警时该单元格展示预警图标，提示文案由 `warningMsgKey`（默认 `msg`）提取。
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTable
+			:columns="warningColumns"
+			:data="warningTableRows"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="warningEnabled = !warningEnabled">
+				{{ warningEnabled ? '清除行内预警' : '恢复行内预警' }}
+			</el-button>
+		</div>
+		<div class="demo-tip">{{ warningTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 const columns = [
@@ -163,6 +200,34 @@ const columns = [
 ### 自定义分页参数 + 嵌套响应路径 + 列显隐缓存
 
 后端分页参数名、响应结构不统一时，用 `pageNoKey` / `pageSizeKey` / `dataPath` / `totalPath` 适配；开启 `showColumnsSetting` 并传入 `setting` 与 `storageKey` 后，列显隐按页面缓存。
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTable
+			ref="nestedTableRef"
+			:columns="nestedColumns"
+			:api="mockNestedPageApi"
+			page-no-key="pageIndex"
+			page-size-key="limit"
+			data-path="data.records"
+			total-path="data.total"
+			:page-size="5"
+			:page-sizes="[5, 10]"
+			show-columns-setting
+			:setting="nestedSetting"
+			storage-key="docs-demo-attendance-columns"
+			@total-change="handleNestedTotal"
+		>
+			<template #toolbar>
+				<el-button type="primary" plain @click="nestedTableRef?.refresh()">刷新数据</el-button>
+			</template>
+		</BaseTable>
+		<div class="demo-tip">
+			接口返回 { data: { records, total } }，分页参数名为 pageIndex / limit；当前总数：{{ nestedTotal }}；列显隐会写入
+			storageKey 缓存。
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -371,7 +436,7 @@ const total = ref(0)
 - [BaseEmpty](./BaseEmpty.md)：表格内置的空态组件。
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { mockTableApi } from '../.vitepress/theme/mock'
 
@@ -408,6 +473,132 @@ function handleView(row: Record<string, unknown>): void {
 	ElMessage.success(`查看：${row.staffName}`)
 }
 
+/** 单选模式演示 */
+const singleTableRef = ref()
+const singleSelectedRow = ref<Record<string, unknown> | null>(null)
+const singleTip = computed(() =>
+	singleSelectedRow.value
+		? `已选 1 行：${singleSelectedRow.value.staffName}（${singleSelectedRow.value.staffCode}）`
+		: '未选择行；勾选一行后其它行会自动取消'
+)
+
+function handleSingleSelect(selection: unknown[]): void {
+	singleSelectedRow.value = (selection[0] as Record<string, unknown>) || null
+}
+
+function clearSingleSelection(): void {
+	singleTableRef.value?.getTable()?.clearSelection()
+	singleSelectedRow.value = null
+}
+
+function editSingleRow(): void {
+	if (singleSelectedRow.value) ElMessage.success(`编辑：${singleSelectedRow.value.staffName}`)
+}
+
+function viewSingleRow(row: Record<string, unknown>): void {
+	ElMessage.success(`查看：${row.staffName}`)
+}
+
+/** 多级表头 + 必填星号 + 行内预警演示 */
+const warningEnabled = ref(true)
+const warningColumns = [
+	{
+		label: '员工信息',
+		children: [
+			{ prop: 'staffCode', label: '工号', required: true },
+			{ prop: 'staffName', label: '姓名', required: true }
+		]
+	},
+	{
+		label: '考勤',
+		children: [
+			{ prop: 'attendanceDate', label: '日期' },
+			{ prop: 'clockTime', label: '打卡时间', warningKey: 'warnings', warningMsgKey: 'msg' }
+		]
+	}
+]
+const warningSourceRows = [
+	{
+		id: 1,
+		staffCode: 'E001',
+		staffName: '张三',
+		attendanceDate: '2026-12-01',
+		clockTime: '09:12',
+		warnings: [{ type: 'late', msg: '迟到 12 分钟' }]
+	},
+	{
+		id: 2,
+		staffCode: 'E002',
+		staffName: '李四',
+		attendanceDate: '2026-12-01',
+		clockTime: '08:55',
+		warnings: [] as Array<{ type: string; msg: string }>
+	},
+	{
+		id: 3,
+		staffCode: 'E003',
+		staffName: '王五',
+		attendanceDate: '2026-12-01',
+		clockTime: '',
+		warnings: [{ type: 'missing', msg: '缺少下班打卡' }]
+	}
+]
+const warningTableRows = computed(() =>
+	warningSourceRows.map((row) => ({ ...row, warnings: warningEnabled.value ? row.warnings : [] }))
+)
+const warningTip = computed(() =>
+	warningEnabled.value
+		? 'E001 迟到、E003 缺少打卡：打卡时间单元格显示预警图标；工号 / 姓名表头带红色星号'
+		: '预警已清除，单元格按普通内容（空值展示 -）渲染'
+)
+
+/** 自定义分页参数 + 嵌套响应路径 + 列显隐缓存演示 */
+const nestedTableRef = ref()
+const nestedTotal = ref(0)
+const nestedSetting = {
+	simple: ['staffCode'],
+	default: ['staffCode', 'staffName', 'deptName']
+}
+const nestedColumns = [
+	{ prop: 'staffCode', label: '工号' },
+	{ prop: 'staffName', label: '姓名' },
+	{ prop: 'deptName', label: '部门', minWidth: 160 },
+	{
+		prop: 'status',
+		label: '状态',
+		formatter: (row: unknown, col: unknown, value: unknown) => (value === 1 ? '在职' : '离职')
+	}
+]
+const nestedSourceRows = Array.from({ length: 12 }, (_, index) => ({
+	id: index + 1,
+	staffCode: `E${String(index + 1).padStart(3, '0')}`,
+	staffName: ['张三', '李四', '王五', '赵六'][index % 4],
+	deptName: ['人力资源部', '研发中心', '运营中心'][index % 3],
+	status: index % 4 === 0 ? 0 : 1
+}))
+
+/** 局部 mock：分页参数为 pageIndex / limit，列表与总数在 data.records / data.total */
+function mockNestedPageApi(params: Record<string, unknown>): Promise<unknown> {
+	const pageIndex = Number(params.pageIndex || 1)
+	const limit = Number(params.limit || 5)
+	return new Promise((resolve) => {
+		setTimeout(() => {
+			resolve({
+				data: {
+					records: nestedSourceRows.slice((pageIndex - 1) * limit, pageIndex * limit),
+					total: nestedSourceRows.length
+				}
+			})
+		}, 200)
+	})
+}
+
+function handleNestedTotal(value: number): void {
+	nestedTotal.value = value
+}
+
 // ClientOnly 在挂载后的下一轮才渲染内容，组件实例就绪后再触发首屏取数
 watch(tableRef, (instance) => instance?.refresh())
+watch(singleTableRef, (instance) => instance?.refresh())
+watch(nestedTableRef, (instance) => instance?.refresh())
 </script>

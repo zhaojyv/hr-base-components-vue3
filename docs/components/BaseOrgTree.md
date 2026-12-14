@@ -57,6 +57,20 @@ function openTree(): void {
 
 `setValue` 只同步已选状态、不打开弹窗；`open` 会回填已选并打开弹窗（打开时重新拉取组织树）：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseOrgTree
+			ref="orgEditRef"
+			@tree-submit="handleOrgEditSubmit"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="mockOrgDetail">模拟编辑回显（setValue）</el-button>
+			<el-button @click="openOrgEdit">打开弹窗（带已选）</el-button>
+		</div>
+		<div class="demo-tip">已选组织：{{ orgEditText }}；{{ orgEditStatus }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
@@ -96,6 +110,15 @@ function editOrg(): void {
 
 多选下 `treeSubmit` 回传全部勾选编码；点击输入框的清除按钮会抛出一个空载荷，页面据此重置查询条件：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseOrgTree @tree-submit="handleOrgFilterSubmit" />
+		<div class="demo-tip">
+			orgCodes：{{ JSON.stringify(orgFilterCodes) }}；模拟查询结果：{{ orgFilterRowsText }}（点击输入框清除按钮会回传空载荷，结果恢复全量）
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -123,6 +146,17 @@ async function refresh(): Promise<void> {
 
 组件级 `adapter` 优先于 `app.use` 注入的全局适配器，适合某个页面组织树来源不同：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseOrgTree
+			:adapter="orgCustomAdapter"
+			system-code="attendance"
+			@tree-submit="handleOrgAdapterSubmit"
+		/>
+		<div class="demo-tip">{{ orgAdapterTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import type { BaseAdapters } from 'hr-base-components-vue3'
@@ -146,6 +180,7 @@ const orgAdapters: Partial<BaseAdapters> = {
 | defaultExpandedKeys | `string[]` | `['1001']` | 默认展开的节点 `orgCode`；每次 `open` / 输入框聚焦打开弹窗前都会重置为该值并应用到已渲染节点 |
 | clearable | `boolean` | `true` | 输入框是否显示清除按钮；清除会清空已选并抛出空 `treeSubmit` |
 | multiple | `boolean` | `true` | 是否多选；单组织场景（如新增）传 `false`（行为见「行为与状态」，非严格单选） |
+| checkStrictly | `boolean` | `false` | 父子节点是否不关联（透传 `el-tree` 的 `check-strictly`）：默认级联勾选，回显只含父级编码时会把全部子节点勾上、提交范围被放大；需要「回显什么就提交什么」的场景传 `true` |
 | systemCode | `string` | `''` | 组织树所属系统标识；非空时以 `{ systemCode }` 调用 `getUserOrgTree`，为空字符串时不传参（保持既有接口行为） |
 | adapter | `Partial<BaseAdapters>` | `null` | 组件级适配器，优先于全局注入 |
 
@@ -171,7 +206,7 @@ const orgAdapters: Partial<BaseAdapters> = {
 | setValue          | `({ orgCodeList?, orgNameList? })` | 只同步已选状态，不打开弹窗、不加载数据         | 常用   |
 | clearTree         | —                                  | 清空已选与过滤词，并销毁重建内部树以重置勾选   | 常用   |
 | handleSubmit      | —                                  | 确认选择：收集勾选、抛 `treeSubmit` 并关闭弹窗 | 内部   |
-| getSelectedNodes  | —                                  | 收集当前勾选节点（勾选即取、半选下钻）         | 内部   |
+| getSelectedNodes  | —                                  | 收集当前勾选节点（勾选即取、半选下钻；`checkStrictly` 下同时下钻未勾选分支以找到独立勾选的子节点） | 内部   |
 | showTree          | `(event: FocusEvent)`              | 输入框聚焦处理：失焦并打开弹窗                 | 内部   |
 | loadTreeData      | —                                  | 重新加载组织树（含降级逻辑）                   | 内部   |
 | handleClose       | —                                  | 关闭弹窗；无已选值时顺带清空勾选与输入框文案   | 内部   |
@@ -192,7 +227,7 @@ interface BaseAdapters {
 - **首选** `getUserOrgTree`：`systemCode` 非空时入参为 `{ systemCode }`，否则无参调用；响应读取 `res.data[0]` 作为根节点（**只取第一个根节点**，即使 `data` 有多项）；
 - **有效性判定**（`isValidTreeData`）：`res.data` 非空、`data[0]` 存在，且不满足「`orgCode === 'STATISTICS_ROOT'` 且无子节点」；空树或仅有空的 `STATISTICS_ROOT` 视为无效；
 - **降级** `belongOrgTree`：无参调用，响应需满足 `message === 'success'` 且 `data` 存在（注意判定的是 `message` 字符串，**不是** `status === 0`），`data` 作为根节点使用；
-- **两者都不可用**（首选未注入 / 无效且降级未注入或返回失败）：`ElMessage.warning('获取组织架构数据失败')`，弹窗展示空树；
+- **两者都不可用**（首选未注入 / 无效且降级未注入或返回失败）：`ElMessage.warning('获取组织架构数据失败')`，弹窗展示空树**并禁用「确定」**（避免提交空树清空父级已选范围）；
 - **接口异常**：`console.error` + `ElMessage.error('加载组织架构数据失败')`，弹窗展示空树；
 - **未注入适配器**：内部 `getAdapter` 会 `console.warn` 提示缺少 `getUserOrgTree` / `belongOrgTree`，组件不抛错；
 - **节点字段**：`orgCode`（`node-key`，主键）、`orgName`（展示文本）、`childList`（子节点）；
@@ -211,9 +246,9 @@ app.use(BaseComponentsVue3, {
 
 ## 行为与状态
 
-- **打开即加载**：监听弹窗可见性，每次打开都会重新请求组织树（无缓存）；加载完成后在 `nextTick` 中把 `checkedKeys` 写回树。
+- **打开即加载**：监听弹窗可见性，每次打开都会重新请求组织树（无缓存）；加载完成后在 `nextTick` 中把 `checkedKeys` 写回树。加载带请求序号：快速关闭重开只接受最新一次响应，组件卸载后在途响应直接丢弃。
 - **默认展开**：`open` 时把 `expandedKeys` 重置为 `defaultExpandedKeys`，再交给 `el-tree` 的 `default-expanded-keys`；对已渲染节点会即时展开，对首次挂载的节点在创建时展开。
-- **加载态**：树区域 `v-loading`，弹窗「确定」按钮在加载期间禁用；加载结束（含失败）必定复位 `loading`。
+- **加载态**：树区域 `v-loading`，弹窗「确定」按钮在加载期间**及加载失败后**禁用（失败后点确定会把空树提交出去、清空父级已选范围）；下次重新打开加载成功后恢复可用。
 - **过滤**：弹窗内按 `orgName.includes(keyword)` 匹配（区分大小写、空关键字显示全部），清空过滤词或关闭弹窗会重置关键字。
 - **勾选与收集**：勾选节点直接收集；半选（`indeterminate`）节点继续向下钻取，最终只返回「最上层被勾选的节点」，不会把整棵子树的每个编码都塞进 `codes`。
 - **单选现状（非严格单选）**：`multiple=false` 时每次勾选后立即把勾选集合重置为当前点击节点（`setCheckedKeys([orgCode])`）。由于 `el-tree` 默认级联勾选，被点击父节点的子节点仍会显示为勾选态，因此它不是严格意义上的单选控件；但提交收集只取最上层勾选节点，`treeSubmit.codes` 通常只包含最后点击的那个编码。
@@ -245,11 +280,101 @@ app.use(BaseComponentsVue3, {
 - [BaseQueryEmployeeMultiple](./BaseQueryEmployeeMultiple.md)：人员维度筛选，常与组织筛选组合使用。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const orgTip = ref('（未选择）')
 
 function handleOrgSubmit(payload: { codes: string[]; names: string }): void {
 	orgTip.value = payload.codes.length ? `${payload.names}（${payload.codes.join('、')}）` : '（未选择）'
+}
+
+/** 编辑态回显 + 打开弹窗带已选演示 */
+const orgEditRef = ref<{
+	setValue: (data: { orgCodeList?: string[]; orgNameList?: string }) => void
+	open: (data: { orgCodeList?: string[]; orgNameList?: string }) => void
+}>()
+const orgEditCodes = ref<string[]>([])
+const orgEditNames = ref('')
+const orgEditStatus = ref('（未操作）')
+const orgEditText = computed(() =>
+	orgEditCodes.value.length ? `${orgEditNames.value}（${orgEditCodes.value.join('、')}）` : '（未选择）'
+)
+
+function handleOrgEditSubmit(payload: { codes: string[]; names: string }): void {
+	orgEditCodes.value = payload.codes
+	orgEditNames.value = payload.names
+	orgEditStatus.value = '已通过弹窗确认选择'
+}
+
+function mockOrgDetail(): void {
+	// 模拟接口返回详情：只回显，不弹窗
+	orgEditCodes.value = ['1002']
+	orgEditNames.value = '研发中心'
+	orgEditRef.value?.setValue({ orgCodeList: orgEditCodes.value, orgNameList: orgEditNames.value })
+	orgEditStatus.value = '已 setValue 回显（未打开弹窗）'
+}
+
+function openOrgEdit(): void {
+	orgEditRef.value?.open({ orgCodeList: orgEditCodes.value, orgNameList: orgEditNames.value })
+	orgEditStatus.value = '已回填已选并打开弹窗'
+}
+
+/** 多选筛选 + 清空联动演示 */
+const orgFilterCodes = ref<string[]>([])
+const orgFilterRows = [
+	{ staffName: '孙七', orgCode: '1001', orgName: '演示总部' },
+	{ staffName: '张三', orgCode: '1002', orgName: '研发中心' },
+	{ staffName: '李四', orgCode: '10021', orgName: '前端组' },
+	{ staffName: '王五', orgCode: '1003', orgName: '运营中心' },
+	{ staffName: '赵六', orgCode: '10022', orgName: '后端组' }
+]
+/** 演示树的上级链路：选中上级时，下级组织的行也应命中 */
+const orgFilterParents: Record<string, string[]> = {
+	'1002': ['1001'],
+	'10021': ['1002', '1001'],
+	'10022': ['1002', '1001'],
+	'1003': ['1001']
+}
+const orgFilterRowsText = computed(() => {
+	const rows = orgFilterCodes.value.length
+		? orgFilterRows.filter((row) =>
+				orgFilterCodes.value.some(
+					(code) => row.orgCode === code || (orgFilterParents[row.orgCode] || []).includes(code)
+				)
+			)
+		: orgFilterRows
+	return rows.length ? rows.map((row) => `${row.staffName}（${row.orgName}）`).join('、') : '无匹配数据'
+})
+
+function handleOrgFilterSubmit(payload: { codes: string[] }): void {
+	orgFilterCodes.value = payload.codes
+}
+
+/** 组件级适配器演示：返回与全局 mock 不同的考勤系统组织树 */
+const orgCustomAdapter = {
+	getUserOrgTree: () =>
+		new Promise((resolve) => {
+			setTimeout(() => {
+				resolve({
+					data: [
+						{
+							orgCode: 'ATT01',
+							orgName: '考勤系统总部',
+							childList: [
+								{ orgCode: 'ATT02', orgName: '考勤产品组' },
+								{ orgCode: 'ATT03', orgName: '考勤研发组' }
+							]
+						}
+					]
+				})
+			}, 200)
+		})
+}
+const orgAdapterTip = ref('（未选择；点击输入框打开的是组件级适配器返回的考勤系统组织树）')
+
+function handleOrgAdapterSubmit(payload: { codes: string[]; names: string }): void {
+	orgAdapterTip.value = payload.codes.length
+		? `已选：${payload.names}（${payload.codes.join('、')}）`
+		: '（未选择，组件级适配器已生效）'
 }
 </script>

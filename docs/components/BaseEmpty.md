@@ -57,9 +57,36 @@
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 作为 `el-table` 的空态插槽
 
 不直接使用 `BaseTable` 时，可以把组件放进 `el-table` 的 `#empty` 插槽，表格无数据时自动展示：
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-table :data="emptyTableRows">
+			<el-table-column prop="staffName" label="姓名" />
+			<el-table-column prop="deptName" label="部门" />
+			<template #empty>
+				<BaseEmpty description="暂无员工数据">
+					<el-button
+						type="primary"
+						link
+						@click="reloadEmptyTable"
+					>
+						重新加载
+					</el-button>
+				</BaseEmpty>
+			</template>
+		</el-table>
+		<div style="margin-top: 8px">
+			<el-button @click="fillEmptyTable">模拟有数据</el-button>
+			<el-button @click="clearEmptyTable">清空数据</el-button>
+		</div>
+		<div class="demo-tip">当前 {{ emptyTableRows.length }} 行；{{ emptyTableTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -79,6 +106,34 @@
 
 请求未结束时展示加载中，请求结束且无数据时才展示空态，避免「空态闪一下」：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div
+			v-loading="mutexLoading"
+			style="min-height: 120px"
+		>
+			<el-table v-if="mutexRows.length" :data="mutexRows">
+				<el-table-column prop="staffName" label="姓名" />
+			</el-table>
+			<BaseEmpty v-else-if="!mutexLoading" description="暂无排班数据">
+				<el-button
+					type="primary"
+					@click="openMutexCreate"
+				>
+					去排班
+				</el-button>
+			</BaseEmpty>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="loadMutexData(true)">加载（有数据）</el-button>
+			<el-button @click="loadMutexData(false)">加载（空结果）</el-button>
+		</div>
+		<div class="demo-tip">
+			{{ mutexLoading ? '请求中：只显示 loading，不展示空态' : mutexRows.length ? `请求结束：展示 ${mutexRows.length} 行数据` : '请求结束且无数据：展示 BaseEmpty 空态' }}{{ mutexActionTip }}
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <template>
 	<div v-loading="loading">
@@ -95,6 +150,23 @@
 ### 3. 小尺寸空态（弹窗 / 卡片内）
 
 弹窗、卡片这类空间有限的容器里，把 `size` 调小，并用外层容器控制占位高度：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="height: 200px; display: flex; align-items: center; justify-content: center">
+			<BaseEmpty
+				:size="smallSize"
+				description="暂无预览内容"
+			/>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="smallSize = 80">80px</el-button>
+			<el-button @click="smallSize = 120">120px</el-button>
+			<el-button @click="smallSize = 160">160px</el-button>
+		</div>
+		<div class="demo-tip">当前图片尺寸：{{ smallSize }}px（外层容器固定 200px 高度并垂直居中）</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -170,3 +242,71 @@
 - [BaseDetail](./BaseDetail.md)：无可展示字段时使用本组件占位；
 - [BasePreview](./BasePreview.md)：没有预览地址时展示本组件；
 - [BasePage](./BasePage.md)：空态所在的页面容器。
+
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
+
+/** el-table #empty 插槽演示 */
+const emptyTableRows = ref<Array<{ staffName: string; deptName: string }>>([])
+const emptyTableTip = ref('当前无数据，表体展示 #empty 插槽中的 BaseEmpty')
+
+function fillEmptyTable(): void {
+	emptyTableRows.value = [
+		{ staffName: '张三', deptName: '人力资源部' },
+		{ staffName: '李四', deptName: '研发中心' }
+	]
+	emptyTableTip.value = '已加载 2 行数据，#empty 插槽自动隐藏'
+}
+
+function clearEmptyTable(): void {
+	emptyTableRows.value = []
+	emptyTableTip.value = '数据已清空，表体重新展示 BaseEmpty 空态'
+}
+
+let reloadTimer: number | null = null
+let reloadSeq = 0
+
+function reloadEmptyTable(): void {
+	const seq = ++reloadSeq
+	emptyTableTip.value = '点击了「重新加载」，模拟请求中…'
+	if (reloadTimer !== null) window.clearTimeout(reloadTimer)
+	reloadTimer = window.setTimeout(() => {
+		reloadTimer = null
+		if (seq !== reloadSeq) return
+		fillEmptyTable()
+	}, 600)
+}
+
+/** 与加载态互斥演示 */
+const mutexLoading = ref(false)
+const mutexRows = ref<Array<{ staffName: string }>>([])
+const mutexActionTip = ref('')
+let mutexTimer: number | null = null
+let mutexSeq = 0
+
+function loadMutexData(hasData: boolean): void {
+	const seq = ++mutexSeq
+	mutexLoading.value = true
+	mutexRows.value = []
+	mutexActionTip.value = ''
+	if (mutexTimer !== null) window.clearTimeout(mutexTimer)
+	mutexTimer = window.setTimeout(() => {
+		mutexTimer = null
+		if (seq !== mutexSeq) return
+		mutexLoading.value = false
+		if (hasData) mutexRows.value = [{ staffName: '张三' }, { staffName: '李四' }]
+	}, 800)
+}
+
+function openMutexCreate(): void {
+	mutexActionTip.value = '；演示：空态中的「去排班」在实际业务中跳转排班页'
+}
+
+onBeforeUnmount(() => {
+	if (reloadTimer !== null) window.clearTimeout(reloadTimer)
+	if (mutexTimer !== null) window.clearTimeout(mutexTimer)
+})
+
+/** 小尺寸空态演示 */
+const smallSize = ref(80)
+</script>

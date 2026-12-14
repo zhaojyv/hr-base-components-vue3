@@ -268,7 +268,7 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 
 | Hook | 说明 |
 | --- | --- |
-| `useDialog` | 命令式弹窗：组件挂载到独立应用、按 id 管理实例、关闭自动卸载；返回 `showDialog` / `createDialog` / `closeDialog` / `closeAllDialog` |
+| `useDialog` | 命令式弹窗：组件挂载到独立应用、内部生成实例 id、关闭自动卸载；返回 `showDialog` / `createDialog` / `closeDialog` / `closeAllDialog` |
 | `useValidator` | Element Plus 兼容的表单校验规则集：必填、数字、手机号、邮箱、身份证、车牌、价格等 |
 | `useDebounce` | 防抖：返回 `{ debounce }`，每个包装函数独立计时、带 `cancel`，作用域销毁自动取消 |
 | `useThrottle` | 节流：返回 `{ throttle }`，同一时间窗口只执行一次，作用域销毁自动清理定时器 |

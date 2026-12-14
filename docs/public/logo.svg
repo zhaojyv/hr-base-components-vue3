@@ -1,0 +1,59 @@
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 64 64"
+	fill="none"
+>
+	<defs>
+		<linearGradient
+			id="hr-base-g"
+			x1="8"
+			y1="6"
+			x2="56"
+			y2="58"
+			gradientUnits="userSpaceOnUse"
+		>
+			<stop stop-color="#A56CF5" />
+			<stop offset="1" stop-color="#7A34D6" />
+		</linearGradient>
+	</defs>
+	<rect
+		width="64"
+		height="64"
+		rx="14"
+		fill="url(#hr-base-g)"
+	/>
+	<rect
+		x="14"
+		y="14"
+		width="16"
+		height="16"
+		rx="4"
+		fill="#ffffff"
+	/>
+	<rect
+		x="34"
+		y="14"
+		width="16"
+		height="16"
+		rx="4"
+		fill="#ffffff"
+		fill-opacity="0.55"
+	/>
+	<rect
+		x="14"
+		y="34"
+		width="16"
+		height="16"
+		rx="4"
+		fill="#ffffff"
+		fill-opacity="0.55"
+	/>
+	<rect
+		x="34"
+		y="34"
+		width="16"
+		height="16"
+		rx="4"
+		fill="#ffffff"
+	/>
+</svg>

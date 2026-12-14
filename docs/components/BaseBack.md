@@ -5,7 +5,7 @@
 ## 在线预览
 
 <ClientOnly>
-	<div class="demo-block">
+	<div class="demo-block" @click="backTopTip = lastRouterCall">
 		<div class="demo-row">
 			<BaseBack />
 			<BaseBack text="返回列表" />
@@ -15,7 +15,7 @@
 				plain
 			/>
 		</div>
-		<div class="demo-tip">默认文字为「返回」；文档站已提供路由代理，点击会按 delta 后退浏览器历史；按钮其余属性经 $attrs 透传给 el-button。</div>
+		<div class="demo-tip">默认文字为「返回」；预览通过 mock router 记录调用（不真实跳转），点击后显示：{{ backTopTip || '（未点击）' }}；按钮其余属性经 $attrs 透传给 el-button。</div>
 	</div>
 </ClientOnly>
 
@@ -49,6 +49,46 @@
 
 列表页状态（月份、部门）放在 query 里，详情页返回时原样带回，避免用户重新筛选：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-select
+				v-model="backMonth"
+				style="width: 140px"
+			>
+				<el-option
+					label="2026-11"
+					value="2026-11"
+				/>
+				<el-option
+					label="2026-12"
+					value="2026-12"
+				/>
+			</el-select>
+			<el-select
+				v-model="backDeptId"
+				style="width: 160px"
+			>
+				<el-option
+					label="人力资源部"
+					value="D001"
+				/>
+				<el-option
+					label="财务部"
+					value="D002"
+				/>
+			</el-select>
+			<span @click="handleListBackClick">
+				<BaseBack
+					text="返回列表"
+					:to="backListTarget"
+				/>
+			</span>
+		</div>
+		<div class="demo-tip">{{ backListTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -75,6 +115,28 @@ const listTarget = computed(() => ({
 
 保存成功后如果用户再点浏览器后退，`replace` 可以避免回到已提交的表单页：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-button
+				type="primary"
+				:loading="backSaveLoading"
+				@click="simulateBackSave"
+			>
+				模拟保存
+			</el-button>
+			<span @click="handleReplaceBackClick">
+				<BaseBack
+					text="完成"
+					to="/attendance/list"
+					replace
+				/>
+			</span>
+		</div>
+		<div class="demo-tip">{{ backReplaceTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
@@ -97,6 +159,34 @@ async function handleSubmit(): Promise<void> {
 ### 3. 多步流程的「上一步 / 下一步」
 
 `delta` 为正数表示前进，与浏览器历史对应；如果流程步骤是靠 `router.push` 进入的，可以用它回退 / 前进：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="background: #f5f7fa; padding: 10px">
+			<BaseAction>
+				<span @click.capture="handlePrevStepClick">
+					<BaseBack
+						text="上一步"
+						:delta="-1"
+						:disabled="false"
+					/>
+				</span>
+				<span @click.capture="handleNextStepClick">
+					<BaseBack
+						text="下一步"
+						:delta="1"
+						type="primary"
+						:disabled="false"
+					/>
+				</span>
+				<span>流程步骤：第 {{ backStep }} / 3 步</span>
+			</BaseAction>
+		</div>
+		<div class="demo-tip">
+			delta 预览由页面模拟 router.go 的步骤变化（文档页无真实历史链，组件内部跳转需在业务页验证）；{{ backStepTip }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -173,3 +263,78 @@ async function handleSubmit(): Promise<void> {
 - [BaseDetail](./BaseDetail.md)：详情页主体，通常与本组件同页使用；
 - [BasePage](./BasePage.md)：返回按钮所在的页面容器；
 - [BaseAction](./BaseAction.md)：把返回按钮与其他操作按钮放进同一操作栏。
+
+<script setup lang="ts">
+import { computed, provide, ref } from 'vue'
+import { routerKey } from 'vue-router'
+
+/** 预览用 mock router：记录 BaseBack 的 push / replace / go 调用，不真实跳转 */
+const lastRouterCall = ref('')
+const backTopTip = ref('')
+provide(routerKey, {
+	go: (delta: number) => {
+		lastRouterCall.value = `router.go(${delta})`
+	},
+	push: (to: unknown) => {
+		lastRouterCall.value = `router.push(${JSON.stringify(to)})`
+	},
+	replace: (to: unknown) => {
+		lastRouterCall.value = `router.replace(${JSON.stringify(to)})`
+	}
+} as never)
+
+/** 进阶 1：详情页返回列表并带上查询条件 */
+const backMonth = ref('2026-12')
+const backDeptId = ref('D001')
+const backListTarget = computed(() => ({
+	path: '/attendance/list',
+	query: { month: backMonth.value, deptId: backDeptId.value }
+}))
+const backListTip = ref('选择月份 / 部门后点击「返回列表」：mock router 会记录跳转目标，不真实跳转')
+
+function handleListBackClick(): void {
+	backListTip.value = `${lastRouterCall.value}（mock router 记录，未真实跳转）`
+}
+
+/** 进阶 2：提交成功后 replace 回列表 */
+const backSaveLoading = ref(false)
+const backReplaceTip = ref('点击「模拟保存」查看提交成功后 replace 回列表的流程')
+
+async function simulateBackSave(): Promise<void> {
+	backSaveLoading.value = true
+	backReplaceTip.value = '保存中…'
+	await new Promise((resolve) => setTimeout(resolve, 400))
+	backSaveLoading.value = false
+	backReplaceTip.value = '保存成功：router.replace("/attendance/list")，历史中不再保留表单页（模拟）'
+}
+
+function handleReplaceBackClick(): void {
+	backReplaceTip.value = `${lastRouterCall.value}（mock router 记录，未真实跳转）`
+}
+
+/** 进阶 3：多步流程的上一步 / 下一步 */
+const backStep = ref(2)
+const backStepTip = ref('当前第 2 / 3 步；点击按钮模拟 router.go(delta)')
+
+function handlePrevStepClick(event: MouseEvent): void {
+	event.preventDefault()
+	event.stopPropagation()
+	if (backStep.value <= 1) {
+		backStepTip.value = '已在第 1 步：继续 router.go(-1) 会离开流程页（真实项目可禁用按钮）'
+		return
+	}
+	backStep.value -= 1
+	backStepTip.value = `router.go(-1)：回到第 ${backStep.value} / 3 步（预览未真实跳转）`
+}
+
+function handleNextStepClick(event: MouseEvent): void {
+	event.preventDefault()
+	event.stopPropagation()
+	if (backStep.value >= 3) {
+		backStepTip.value = '已在第 3 步：历史中没有后续步骤时前进无效，建议改用 to 或页面步骤切换'
+		return
+	}
+	backStep.value += 1
+	backStepTip.value = `router.go(1)：前进到第 ${backStep.value} / 3 步（预览未真实跳转）`
+}
+</script>

@@ -6,77 +6,48 @@
 import { useDialog, useValidator, useDebounce, useThrottle } from 'hr-base-components-vue3'
 ```
 
-## 在线预览
+各 hook 的在线预览见对应小节。
+
+## useValidator 表单校验
 
 <ClientOnly>
 	<div class="demo-block">
-		<div class="demo-row">
-			<div class="demo-col">
-				<el-form
-					ref="validateFormRef"
-					:model="validateForm"
-					label-width="72px"
-				>
-					<el-form-item
-						label="手机号"
-						prop="phone"
-						:rules="[validatorRules.required, validatorRules.isPhone]"
-					>
-						<el-input
-							v-model="validateForm.phone"
-							placeholder="请输入手机号"
-						/>
-					</el-form-item>
-					<el-form-item
-						label="邮箱"
-						prop="email"
-						:rules="[validatorRules.required, validatorRules.isEmail]"
-					>
-						<el-input
-							v-model="validateForm.email"
-							placeholder="请输入邮箱"
-						/>
-					</el-form-item>
-					<el-button
-						type="primary"
-						@click="submitValidate"
-					>
-						校验表单
-					</el-button>
-				</el-form>
-				<div class="demo-tip">useValidator：失焦与提交时按规则校验</div>
-			</div>
-			<div class="demo-col">
+		<el-form
+			ref="validateFormRef"
+			:model="validateForm"
+			label-width="72px"
+			style="max-width: 420px"
+		>
+			<el-form-item
+				label="手机号"
+				prop="phone"
+				:rules="[validatorRules.required, validatorRules.isPhone]"
+			>
 				<el-input
-					v-model="keyword"
-					placeholder="输入关键字（防抖 500ms）"
-					clearable
+					v-model="validateForm.phone"
+					placeholder="请输入手机号"
 				/>
-				<div class="demo-tip">防抖结果：{{ debouncedText || '等待输入' }}</div>
-				<el-divider />
-				<el-button
-					type="primary"
-					@click="onRawClick"
-				>
-					节流点击
-				</el-button>
-				<div class="demo-tip">原始点击 {{ rawClicks }} 次；节流生效 {{ throttledClicks }} 次（500ms 窗口）</div>
-			</div>
-			<div class="demo-col">
-				<el-button
-					type="primary"
-					@click="openDemoDialog"
-				>
-					打开 useDialog
-				</el-button>
-				<el-button @click="closeDemoDialog">关闭</el-button>
-				<div class="demo-tip">useDialog：独立应用挂载内容组件（Mock 数据），支持确认/关闭拦截</div>
-			</div>
-		</div>
+			</el-form-item>
+			<el-form-item
+				label="邮箱"
+				prop="email"
+				:rules="[validatorRules.required, validatorRules.isEmail]"
+			>
+				<el-input
+					v-model="validateForm.email"
+					placeholder="请输入邮箱"
+				/>
+			</el-form-item>
+			<el-button
+				type="primary"
+				@click="submitValidate"
+			>
+				校验表单
+			</el-button>
+		</el-form>
+		<div class="demo-tip">useValidator：失焦与提交时按规则校验</div>
 	</div>
 </ClientOnly>
-
-## useValidator 表单校验
 
 返回一组与 Element Plus `FormItemRule` 兼容的校验规则，可直接展开到 `el-form` 的 `:rules`（或 BaseForm 的 `rules`）：
 
@@ -90,7 +61,7 @@ const form = reactive({ phone: '', email: '' })
 </script>
 
 <template>
-	<el-form :model="form" :rules="rules">
+	<el-form :model="form">
 		<el-form-item label="手机号" prop="phone" :rules="[rules.required, rules.isPhone]">
 			<el-input v-model="form.phone" />
 		</el-form-item>
@@ -123,6 +94,18 @@ const form = reactive({ phone: '', email: '' })
 
 ## useDebounce 防抖
 
+<ClientOnly>
+	<div class="demo-block">
+		<el-input
+			v-model="keyword"
+			placeholder="输入关键字（防抖 500ms）"
+			clearable
+			style="max-width: 420px"
+		/>
+		<div class="demo-tip">防抖结果：{{ debouncedText || '等待输入' }}</div>
+	</div>
+</ClientOnly>
+
 每个防抖函数独立计时，支持 `cancel`；在组件 / `effectScope` 销毁时自动取消未执行回调。
 
 ```ts
@@ -141,7 +124,19 @@ search('ab')
 
 ## useThrottle 节流
 
-同一时间窗口内只执行一次；窗口内后续调用被忽略（执行首次调用的参数）。组件销毁时自动清理定时器。
+<ClientOnly>
+	<div class="demo-block">
+		<el-button
+			type="primary"
+			@click="onRawClick"
+		>
+			节流点击
+		</el-button>
+		<div class="demo-tip">原始点击 {{ rawClicks }} 次；节流生效 {{ throttledClicks }} 次（500ms 窗口结束后执行）</div>
+	</div>
+</ClientOnly>
+
+同一时间窗口内只执行一次（窗口结束后执行首次回调）；窗口内后续调用被忽略（执行首次调用的参数）。组件销毁时自动清理定时器。
 
 ```ts
 import { useThrottle } from 'hr-base-components-vue3'
@@ -154,18 +149,39 @@ const handleScroll = throttle(() => {
 
 ## useDialog 命令式弹窗
 
-把组件挂载到独立 Vue 应用中，通过 `BaseDialog` 展示；`id` 可省略（自动生成并返回），关闭可用 `closeDialog(id)` / `closeAllDialog()`，也可由弹窗自身按钮关闭。
+<ClientOnly>
+	<div class="demo-block">
+		<el-button
+			type="primary"
+			@click="openDemoDialog"
+		>
+			打开 useDialog
+		</el-button>
+		<el-button @click="closeDemoDialog">关闭</el-button>
+		<div class="demo-tip">useDialog：独立应用挂载内容组件（Mock 数据），支持 confirm 回调；更多拦截能力见详情页</div>
+	</div>
+</ClientOnly>
+
+把组件挂载到独立 Vue 应用中，通过 `BaseDialog` 展示；实例 id 由内部自动生成，关闭可用 `closeAllDialog()`，也可由弹窗自身按钮关闭；需要精确关闭某个实例时使用 `showDialog` 的返回值调用 `closeDialog`。
 
 ```ts
 import EditPanel from './EditPanel.vue'
 
-const { showDialog, closeDialog } = useDialog()
-// component 支持同步组件、异步加载函数或 import() Promise
+const { showDialog, closeDialog, closeAllDialog } = useDialog()
+
+// 打开：component 支持同步组件、异步加载函数或 import() Promise；返回值是内部生成的实例 id
 const id = await showDialog(EditPanel, { title: '编辑', props: { row: { id: 1 } } })
-closeDialog(id)
+
+// 关闭指定实例（force=true 跳过 beforeClose）
+await closeDialog(id)
+await closeDialog(id, true)
+
+// 关闭当前页面全部弹窗（force=true 跳过 beforeClose）
+await closeAllDialog()
+await closeAllDialog(true)
 ```
 
-支持异步组件、`props` 透传、title/footer 插槽、确认/关闭异步拦截（`beforeConfirm` / `beforeClose`）、退场动画与实例清理。完整方法、id 规则、拦截顺序、插槽、完整示例与常见问题见 **[useDialog 详细用法](./useDialog.md)**。
+支持异步组件、`props` 透传、title/footer 插槽、确认/关闭异步拦截（`beforeConfirm` / `beforeClose`）、退场动画与实例清理。完整方法、实例管理、拦截顺序、插槽、完整示例与常见问题见 **[useDialog 详细用法](./useDialog.md)**。
 
 <script setup lang="ts">
 import { defineComponent, h, reactive, ref, watch } from 'vue'

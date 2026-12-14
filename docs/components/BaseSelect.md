@@ -69,6 +69,25 @@ function handleSelect(value: unknown, selected: unknown): void {
 
 ### 多选 + 折叠 + 数量限制
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSelect
+			v-model="multiSelected"
+			:options="multiOptions"
+			multiple
+			collapse-tags
+			:multiple-limit="3"
+			filterable
+			placeholder="最多选择 3 个班次"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="multiSelected = ['MORNING', 'NOON']">选中早班 + 中班</el-button>
+			<el-button @click="multiSelected = []">清空</el-button>
+		</div>
+		<div class="demo-tip">已选 {{ multiSelected.length }} 项：{{ multiTip }}（「休息」选项已禁用，达到 3 项后其余不可再选）</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -97,6 +116,33 @@ const options = [
 ```
 
 ### 选中联动加载下级选项
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div class="demo-col">
+				<BaseSelect
+					v-model="linkCompany"
+					:options="linkCompanyOptions"
+					clearable
+					placeholder="请选择公司"
+					@select="loadDeptOptions"
+				/>
+			</div>
+			<div class="demo-col">
+				<BaseSelect
+					v-model="linkDept"
+					:options="linkDeptOptions"
+					:disabled="linkDeptLoading"
+					placeholder="请选择部门"
+				/>
+			</div>
+		</div>
+		<div class="demo-tip">
+			公司：{{ linkCompany || '未选择' }}；部门：{{ linkDept || '未选择' }}；{{ linkDeptTip }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -129,6 +175,23 @@ async function loadDept(_value: unknown, selected: unknown): Promise<void> {
 ```
 
 ### 异步选项与禁用状态
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSelect
+			v-model="asyncValue"
+			:options="asyncOptions"
+			:disabled="asyncLoading"
+			filterable
+			placeholder="请选择状态"
+		/>
+		<div style="margin-top: 8px">
+			<el-button :loading="asyncLoading" @click="reloadAsyncOptions">重新加载选项</el-button>
+			<el-button @click="asyncValue = ''">清空</el-button>
+		</div>
+		<div class="demo-tip">{{ asyncTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -240,7 +303,7 @@ onMounted(async () => {
 - [BaseUnitSearch 单位选择](./BaseUnitSearch.md)：适配器取数的单位下拉。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 const status = ref<string | number>('')
 const statusList = ref<Array<string | number>>([])
@@ -250,4 +313,81 @@ const statusOptions = [
 	{ label: '休假', value: 3 },
 	{ label: '试用', value: 4 }
 ]
+
+/** 多选 + 折叠 + 数量限制演示 */
+const multiSelected = ref<Array<string | number>>([])
+const multiOptions = [
+	{ label: '早班', value: 'MORNING' },
+	{ label: '中班', value: 'NOON' },
+	{ label: '晚班', value: 'NIGHT' },
+	{ label: '休息', value: 'REST', disabled: true }
+]
+const multiTip = computed(() => multiSelected.value.join('、') || '未选择')
+
+/** 选中联动加载下级选项演示：页面内局部 mock，模拟 300ms 异步请求 */
+const linkCompany = ref('')
+const linkDept = ref('')
+const linkDeptLoading = ref(false)
+const linkCompanyOptions = [
+	{ label: '杭州分公司', value: 'HZ' },
+	{ label: '上海分公司', value: 'SH' }
+]
+const linkDeptMap: Record<string, Array<{ label: string; value: string }>> = {
+	HZ: [
+		{ label: '人事部', value: 'HZ-HR' },
+		{ label: '财务部', value: 'HZ-FN' }
+	],
+	SH: [
+		{ label: '运营部', value: 'SH-OP' },
+		{ label: '技术部', value: 'SH-TECH' }
+	]
+}
+const linkDeptOptions = ref<Array<Record<string, unknown>>>([])
+const linkDeptTip = ref('选择公司后按选中值异步加载部门（局部 mock）')
+let linkDeptSeq = 0
+
+function loadDeptOptions(_value: unknown, selected: unknown): void {
+	const seq = ++linkDeptSeq
+	const companyCode = (selected as { value?: string })?.value || ''
+	linkDept.value = ''
+	if (!companyCode) {
+		linkDeptOptions.value = []
+		linkDeptLoading.value = false
+		linkDeptTip.value = '已清空公司，部门选项同步清空'
+		return
+	}
+	linkDeptLoading.value = true
+	linkDeptTip.value = `正在加载 ${companyCode} 的部门…`
+	setTimeout(() => {
+		if (seq !== linkDeptSeq) return
+		linkDeptOptions.value = linkDeptMap[companyCode] || []
+		linkDeptLoading.value = false
+		linkDeptTip.value = `已加载 ${linkDeptOptions.value.length} 个部门选项`
+	}, 300)
+}
+
+/** 异步选项与禁用状态演示 */
+const asyncValue = ref('')
+const asyncOptions = ref<Array<Record<string, unknown>>>([])
+const asyncLoading = ref(false)
+const asyncTip = ref('正在加载状态选项…')
+let asyncLoadSeq = 0
+
+function reloadAsyncOptions(): void {
+	const seq = ++asyncLoadSeq
+	asyncLoading.value = true
+	asyncTip.value = '加载中：整个下拉被禁用，加载完成后恢复可交互'
+	setTimeout(() => {
+		if (seq !== asyncLoadSeq) return
+		asyncOptions.value = [
+			{ label: '在职', value: 1 },
+			{ label: '休假', value: 3 },
+			{ label: '离职', value: 2, disabled: true }
+		]
+		asyncLoading.value = false
+		asyncTip.value = '已加载 3 个选项：「离职」选项自身 disabled，置灰不可选'
+	}, 600)
+}
+
+onMounted(reloadAsyncOptions)
 </script>

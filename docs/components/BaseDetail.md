@@ -52,9 +52,27 @@ const schema = [
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 字段跨列与单元格属性
 
 `schema[].props` 原样透传给 `el-descriptions-item`，可控制跨列、宽度、对齐等：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseDetail
+			:schema="spanSchema"
+			:form="spanForm"
+			:column="3"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="remarkSpan = !remarkSpan">切换备注跨列</el-button>
+		</div>
+		<div class="demo-tip">
+			备注当前{{ remarkSpan ? '跨 3 列（span: 3）且左对齐' : '不跨列（span: 1）且右对齐' }}，其余字段使用默认单元格
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -73,6 +91,35 @@ const schema = [
 ### 2. 同名插槽自定义字段渲染
 
 插槽名就是字段的 `prop`，作用域为 `{ form }`（完整详情数据，而不是单个值）：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseDetail
+			:schema="slotSchema"
+			:form="slotForm"
+			:column="2"
+		>
+			<template #staffStatus="{ form }">
+				<el-tag :type="form.staffStatus === 1 ? 'success' : 'info'">
+					{{ form.staffStatus === 1 ? '在职' : '离职' }}
+				</el-tag>
+			</template>
+			<template #phone="{ form }">
+				<BaseSensitive
+					:sensitive-data="form.phoneMasked"
+					:params="{ bizSource: 'employee', field: 'phone', uniqueId: form.id }"
+				/>
+			</template>
+		</BaseDetail>
+		<div style="margin-top: 8px">
+			<el-button @click="toggleSlotStatus">切换在职状态</el-button>
+			<el-button @click="changeSlotPhone">更换手机号</el-button>
+		</div>
+		<div class="demo-tip">
+			状态：{{ slotForm.staffStatus === 1 ? '在职' : '离职' }}；脱敏手机号：{{ slotForm.phoneMasked }}；点击眼睛图标查看明文（走 mock 适配器），更换手机号会重置明文状态
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <BaseDetail :schema="schema" :form="form">
@@ -95,6 +142,24 @@ const schema = [
 ### 3. 按权限隐藏字段与全隐藏空态
 
 `hidden` 为真时不渲染该字段；所有字段都不可见时，组件不会再输出一个空的描述列表，而是显示 `BaseEmpty`：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseDetail
+			:schema="permSchema"
+			:form="permForm"
+			:column="2"
+		/>
+		<div style="margin-top: 8px">
+			<el-checkbox v-model="permStaffCode">工号</el-checkbox>
+			<el-checkbox v-model="permIdCard">身份证号</el-checkbox>
+			<el-checkbox v-model="permSalary">月薪</el-checkbox>
+		</div>
+		<div class="demo-tip">
+			可见字段：{{ permVisibleCount }} 个{{ permVisibleCount ? '' : '，全部隐藏时组件改为展示 BaseEmpty 空态' }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -189,6 +254,8 @@ const schema = computed(() => [
 - [useDialog](../hooks/useDialog.md)：命令式打开详情弹窗。
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 const detailForm = {
 	staffCode: 'A001',
 	staffName: '张三',
@@ -201,4 +268,45 @@ const detailSchema = [
 	{ prop: 'deptName', label: '部门' },
 	{ prop: 'entryDate', label: '入职日期' }
 ]
+
+/** 字段跨列与单元格属性演示：props 原样透传给 el-descriptions-item */
+const spanForm = { staffCode: 'A001', entryDate: '2026-03-01', remark: '调岗至研发部' }
+const remarkSpan = ref(true)
+const spanSchema = computed(() => [
+	{ prop: 'staffCode', label: '工号' },
+	{ prop: 'entryDate', label: '入职日期' },
+	{
+		prop: 'remark',
+		label: '备注',
+		props: remarkSpan.value ? { span: 3, align: 'left' } : { span: 1, align: 'right' }
+	}
+])
+
+/** 同名插槽演示：作用域只有 { form }，插槽名就是字段 prop */
+const slotForm = ref({ id: 'A001', staffStatus: 1, phoneMasked: '138****1234' })
+const slotSchema = [
+	{ prop: 'staffStatus', label: '在职状态' },
+	{ prop: 'phone', label: '手机号' }
+]
+
+function toggleSlotStatus(): void {
+	slotForm.value.staffStatus = slotForm.value.staffStatus === 1 ? 0 : 1
+}
+
+function changeSlotPhone(): void {
+	// 脱敏值变化会重置 BaseSensitive 的明文状态，需要重新点击眼睛图标取数
+	slotForm.value.phoneMasked = slotForm.value.phoneMasked === '138****1234' ? '139****5678' : '138****1234'
+}
+
+/** 按权限隐藏字段演示：全部 hidden 时展示 BaseEmpty 空态 */
+const permForm = { staffCode: 'A001', idCard: '3301**********1234', salary: 12000 }
+const permStaffCode = ref(true)
+const permIdCard = ref(true)
+const permSalary = ref(true)
+const permSchema = computed(() => [
+	{ prop: 'staffCode', label: '工号', hidden: !permStaffCode.value },
+	{ prop: 'idCard', label: '身份证号', hidden: !permIdCard.value },
+	{ prop: 'salary', label: '月薪', hidden: !permSalary.value }
+])
+const permVisibleCount = computed(() => permSchema.value.filter((item) => !item.hidden).length)
 </script>

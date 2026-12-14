@@ -41,6 +41,16 @@ const shiftTimeList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 
 
 ### 1. 多段班次（两段班）
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseShiftTimeCell :list="multiSegmentList" />
+		<div style="margin-top: 8px">
+			<el-button @click="toggleSegment">{{ segmentTwo ? '切换为一段班' : '切换为两段班' }}</el-button>
+		</div>
+		<div class="demo-tip">当前{{ segmentTwo ? '两段班（渲染 2 行）' : '一段班（渲染 1 行）' }}，list 每项渲染一行</div>
+	</div>
+</ClientOnly>
+
 `list` 每项渲染一行，两段班就传两条：
 
 ```vue
@@ -55,6 +65,16 @@ const shiftTimeList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 
 
 ### 2. 跨天班次（次日）
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseShiftTimeCell :list="crossDayList" />
+		<div style="margin-top: 8px">
+			<el-button @click="toggleCrossMonth">切换为{{ crossMonth ? '同月' : '跨月' }}跨天</el-button>
+		</div>
+		<div class="demo-tip">{{ crossDayTip }}</div>
+	</div>
+</ClientOnly>
+
 起止时间带**完整日期**时，跨天会在结束时间前插入「次日」：
 
 ```vue
@@ -64,6 +84,29 @@ const shiftTimeList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 
 ```
 
 ### 3. 与应出勤 / 打卡并排展示
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-table :data="attendanceRows" border size="small">
+			<el-table-column prop="staffName" label="姓名" width="80" />
+			<el-table-column label="应出勤" width="200">
+				<template #default="{ row }">
+					<BaseShiftTimeCell :list="row.shiftTimeList" />
+				</template>
+			</el-table-column>
+			<el-table-column label="实际打卡" width="220">
+				<template #default="{ row }">
+					<BaseTimeRecordCell
+						:list="row.clockTimeList"
+						blue-text
+						@click="openClockDetail(row)"
+					/>
+				</template>
+			</el-table-column>
+		</el-table>
+		<div class="demo-tip">{{ clockDetailTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <el-table-column label="应出勤" width="200">
@@ -116,7 +159,7 @@ const shiftTimeList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 
 - 每项一行，结构为 `开始 - [次日] 结束`，例如 `08:00 - 17:00`、`22:00 - 次日 06:00`；
 - 时间统一按 `HH:mm` 格式化（`dayjs(value).format('HH:mm')`）；
 - 起止时间任一缺失时，该位置渲染 `-`（如仅缺结束时间显示 `08:00 - -`）；
-- 不做非法日期兜底：传入无法被 dayjs 解析的字符串会格式化成 `Invalid Date`，请确保时间串合法。
+- 非法日期兜底：无法被 dayjs 解析的时间串同样渲染 `-`，不会出现 `Invalid Date`。
 
 **跨天判定**（共享 `src/utils/timeRange.ts` 的 `isNextDay`，与 [BaseTimeRecordCell](./BaseTimeRecordCell.md) 完全一致）：
 
@@ -152,10 +195,65 @@ const shiftTimeList = [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 
 - [BaseDetail](./BaseDetail.md)：详情页需要展示班次时间段时用同名插槽。
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 /** 班次时间段：普通、跨天与起止时间缺失三种情况 */
 const shiftTimeList = [
 	{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:00:00' },
 	{ startTime: '2026-12-01 22:00:00', endTime: '2026-12-02 06:00:00' },
 	{ startTime: '', endTime: '' }
 ]
+
+/** 多段班次（两段班）演示 */
+const segmentTwo = ref(true)
+const morningSegment = { startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 12:00:00' }
+const afternoonSegment = { startTime: '2026-12-01 13:00:00', endTime: '2026-12-01 17:00:00' }
+const multiSegmentList = computed(() => (segmentTwo.value ? [morningSegment, afternoonSegment] : [morningSegment]))
+
+function toggleSegment(): void {
+	segmentTwo.value = !segmentTwo.value
+}
+
+/** 跨天班次（次日）演示：完整日期跨天 + 纯时分对照 */
+const crossMonth = ref(false)
+const crossDayList = computed(() => [
+	crossMonth.value
+		? { startTime: '2026-12-31 22:00:00', endTime: '2027-01-01 06:00:00' }
+		: { startTime: '2026-12-01 22:00:00', endTime: '2026-12-02 06:00:00' },
+	{ startTime: '22:00', endTime: '06:00' }
+])
+const crossDayTip = computed(
+	() =>
+		`第一行${crossMonth.value ? '跨月' : '同月'}跨天（显示「次日」）；第二行为纯时分，缺少日期信息不追加「次日」`
+)
+
+function toggleCrossMonth(): void {
+	crossMonth.value = !crossMonth.value
+}
+
+/** 与应出勤 / 打卡并排展示演示：行数据为页面局部 mock */
+const attendanceRows = [
+	{
+		staffName: '张三',
+		shiftTimeList: [{ startTime: '2026-12-01 08:00:00', endTime: '2026-12-01 17:00:00' }],
+		clockTimeList: [{ startTime: '2026-12-01 07:58:00', endTime: '2026-12-01 17:05:00' }]
+	},
+	{
+		staffName: '李四',
+		shiftTimeList: [{ startTime: '2026-12-01 22:00:00', endTime: '2026-12-02 06:00:00' }],
+		clockTimeList: [
+			{
+				startTime: '2026-12-01 22:10:00',
+				endTime: '2026-12-01 23:00:00',
+				lateStatus: true,
+				missOutCardStatus: true
+			}
+		]
+	}
+]
+const clockDetailTip = ref('点击「实际打卡」的蓝色时间文案可触发 @click（此处仅提示，实际页面在此打开打卡详情）')
+
+function openClockDetail(row: { staffName: string }): void {
+	clockDetailTip.value = `已点击 ${row.staffName} 的打卡时间，实际页面在此打开打卡详情抽屉`
+}
 </script>

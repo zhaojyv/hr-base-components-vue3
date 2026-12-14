@@ -54,6 +54,21 @@ async function searchEmp(params: Record<string, unknown>): Promise<unknown> {
 
 ### 多选 + 自定义字段
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSearch
+			v-model="multiStaffSelected"
+			:api="searchStaffApi"
+			search-key="keyword"
+			value-name="staffCode"
+			label-name="staffName"
+			multiple
+			placeholder="搜索员工（可多选，输入 张 / 李 / 王）"
+		/>
+		<div class="demo-tip">已选 {{ multiStaffSelected.length }} 人：{{ multiStaffTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -82,6 +97,23 @@ async function searchStaff(params: Record<string, unknown>): Promise<unknown> {
 ```
 
 ### 编辑回显与清空处理
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSearch
+			v-model="singleEmpCode"
+			:api="searchEmpApi"
+			search-key="keyword"
+			placeholder="输入 E001 / 张 搜索"
+			@change="handleSingleChange"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="assignEditValue">编辑态直接赋值 E001</el-button>
+			<el-button @click="clearSingleValue">父级清空绑定值</el-button>
+		</div>
+		<div class="demo-tip">绑定值：{{ singleEmpCode || '（空串）' }}；change：{{ singleChangeTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -117,6 +149,26 @@ onMounted(() => {
 ```
 
 ### 嵌入搜索区插槽
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTableSearch
+			v-model="bsQuery"
+			:schema="bsSchema"
+			@search="handleBsSearch"
+		>
+			<template #staffCode>
+				<BaseSearch
+					v-model="bsQuery.staffCode"
+					:api="searchEmpApi"
+					search-key="keyword"
+					@change="handleBsFillName"
+				/>
+			</template>
+		</BaseTableSearch>
+		<div class="demo-tip">查询参数：{{ bsQueryTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -184,7 +236,7 @@ function fillName(emp?: { label?: string }): void {
 ### 请求与防抖
 
 - 输入关键字触发 `remote-method`，内部防抖 **500ms**；组件卸载时取消未执行的定时器；
-- 关键字为空白（`trim()` 后为空）时不发请求，也不会清空已有选项；
+- 关键字为空白（`trim()` 后为空）时不发请求，并**作废在途请求、清空当前选项**（多选已选标签由缓存合并保留，不受影响）；
 - 请求参数固定为 `{ ...params, page: 1, rows: 10000 }`，`searchKey` 非空时再写入 `params[searchKey] = 关键字`；
 - 实际传给接口的是**原始关键字**（未 `trim`），只有「是否发请求」按 `trim` 后判断；
 - `searchKey` 为空串时不写关键字字段，接口无法感知输入内容，适合接口不需要关键字的特殊场景。
@@ -230,7 +282,7 @@ function fillName(emp?: { label?: string }): void {
 | 接口响应应该是什么结构？ | `{ contents: [...] }` 或 `{ data: [...] }`；选项按 `valueName` / `labelName` 取值，`disabled` 字段控制禁用 |
 | 没传 `api` 会怎样？ | 提示 `请传入 api 方法` 并保持空列表；`api` 同时是必填 prop，开发期会有 Vue 警告 |
 | 编辑态直接赋值为什么不显示名称？ | 组件不预加载选项，只能显示原始值；需要先搜索命中选项，或在选项中提供对应数据 |
-| 为什么重新搜索前旧选项还在？ | 关键字为空不发请求，选项不会被清空；输入非空关键字并成功响应后才会整体替换 |
+| 清空搜索关键字后下拉为什么变空了？ | 空关键字不发请求，同时作废在途请求并清空当前选项，避免慢响应回来回填已清空的下拉；已选值（标签）不受影响 |
 | 接口失败后多选标签为什么还在？ | 已选对象存在内部缓存，会合并回展示列表；选项列表本身已被清空 |
 
 ## 相关组件
@@ -242,8 +294,91 @@ function fillName(emp?: { label?: string }): void {
 - [BaseQueryEmployeeMultiple 员工多选](./BaseQueryEmployeeMultiple.md)：固定的员工多选场景。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { mockSearchApi } from '../.vitepress/theme/mock'
 
 const empCode = ref('')
+
+/** 多选 + 自定义字段演示：接口行使用 staffCode / staffName */
+const staffSearchPool = [
+	{ staffCode: 'S001', staffName: '张三' },
+	{ staffCode: 'S002', staffName: '李四' },
+	{ staffCode: 'S003', staffName: '王五' }
+]
+
+function searchStaffApi(params: Record<string, unknown>): Promise<unknown> {
+	const keyword = String(params.keyword || '').trim()
+	return new Promise((resolve) => {
+		setTimeout(() => {
+			resolve({
+				contents: staffSearchPool.filter(
+					(item) =>
+						!keyword || item.staffName.includes(keyword) || item.staffCode.includes(keyword)
+				)
+			})
+		}, 200)
+	})
+}
+
+const multiStaffSelected = ref<Array<Record<string, unknown>>>([])
+const multiStaffTip = computed(() =>
+	multiStaffSelected.value.length ? JSON.stringify(multiStaffSelected.value) : '（未选择）'
+)
+
+/** 编辑回显与清空演示：接口行使用 value / label */
+const empSearchPool = [
+	{ value: 'E001', label: '张三（E001）' },
+	{ value: 'E002', label: '李四（E002）' },
+	{ value: 'E003', label: '王五（E003）' }
+]
+
+function searchEmpApi(params: Record<string, unknown>): Promise<unknown> {
+	const keyword = String(params.keyword || '').trim()
+	return new Promise((resolve) => {
+		setTimeout(() => {
+			resolve({
+				contents: empSearchPool.filter(
+					(item) =>
+						!keyword || item.label.includes(keyword) || item.value.includes(keyword)
+				)
+			})
+		}, 200)
+	})
+}
+
+const singleEmpCode = ref('')
+const singleChangeTip = ref('（未触发）')
+
+function handleSingleChange(emp?: { value?: string; label?: string }): void {
+	singleChangeTip.value = emp ? JSON.stringify(emp) : 'undefined（清空或未命中）'
+}
+
+function assignEditValue(): void {
+	// 编辑态直接赋值：组件不预加载选项，搜索命中前只显示原始值
+	singleEmpCode.value = 'E001'
+	singleChangeTip.value = '已赋值 E001（未搜索命中前只显示原始值）'
+}
+
+function clearSingleValue(): void {
+	// 父级直接清空 v-model 不会触发 change
+	singleEmpCode.value = ''
+	singleChangeTip.value = '父级直接清空 v-model，未触发 change'
+}
+
+/** 嵌入搜索区插槽演示 */
+const bsQuery = ref<Record<string, unknown>>({ staffCode: '', staffName: '' })
+const bsSchema = [
+	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' }, slot: true },
+	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } }
+]
+const bsQueryTip = ref('（未查询）')
+
+/** 选中员工后顺带回填姓名 */
+function handleBsFillName(emp?: { label?: string }): void {
+	bsQuery.value.staffName = emp?.label || ''
+}
+
+function handleBsSearch(data?: Record<string, unknown>): void {
+	bsQueryTip.value = JSON.stringify(data || {})
+}
 </script>

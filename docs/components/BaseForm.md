@@ -81,7 +81,25 @@ async function handleSubmit(): Promise<void> {
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 动态增删表单项
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseForm
+			ref="dynamicFormRef"
+			v-model="dynamicFormData"
+			:schema="dynamicSchema"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="addDept">添加部门</el-button>
+			<el-button @click="removeDept">移除部门</el-button>
+			<el-button @click="hideName">隐藏姓名</el-button>
+		</div>
+		<div class="demo-tip">表单数据：{{ dynamicFormText }}；{{ dynamicTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -118,6 +136,27 @@ function hideName(): void {
 ```
 
 ### 编辑回填与安全校验
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseForm
+			ref="editFormRef"
+			v-model="editFormData"
+			:schema="editSchema"
+		/>
+		<div style="margin-top: 8px">
+			<el-button
+				type="primary"
+				@click="submitEdit"
+			>
+				提交
+			</el-button>
+			<el-button @click="resetAge">重置年龄</el-button>
+			<el-button @click="fillEdit">模拟回填</el-button>
+		</div>
+		<div class="demo-tip">表单数据：{{ editFormText }}；{{ editTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -164,6 +203,21 @@ function resetAge(): void {
 ```
 
 ### 控件事件联动下级选项
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseForm
+			ref="linkageFormRef"
+			v-model="linkageFormData"
+			:schema="linkageSchema"
+			:readonly="linkageReadonly"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="linkageReadonly = !linkageReadonly">切换只读</el-button>
+		</div>
+		<div class="demo-tip">表单数据：{{ linkageFormText }}；当前{{ linkageReadonly ? '只读' : '可编辑' }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -213,7 +267,7 @@ const readonly = ref(true)
 
 | 属性名 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| schema | `BaseFormSchema[]` | `[]` | 表单项配置；深度监听，父级任一项深变化都会重建表单项集合 |
+| schema | `BaseFormSchema[]` | `[]` | 表单项配置；深度监听并按**内容指纹**比对——内容等价的重渲染不重建内部列表，内容真正变化才重建 |
 | modelValue | `Record<string, unknown>` | `undefined` | v-model 绑定值（外部表单数据） |
 | form | `Record<string, unknown>` | `undefined` | v-model:form 绑定值；与 `modelValue` 等价，二者同时存在时以 `modelValue` 为准 |
 | rules | `FormRules` | `{}` | `el-form` 校验规则，键为 `formItemProp.prop` |
@@ -223,6 +277,7 @@ const readonly = ref(true)
 | labelWidth | `string` | `'120px'` | 非行内模式的标签宽度；行内模式固定传空 |
 | inlineWidth | `string \| number` | `200` | 行内模式控件宽度：数字按 px 处理，字符串原样使用（如 `'50%'`、`'12rem'`） |
 | col | `Record<string, unknown>` | `{ xs: 24 }` | 表单级 `el-col` 栅格；单项 `item.col` 会整体覆盖，而不是与表单级合并 |
+| syncMode | `'merge' \| 'replace'` | `'merge'` | 外部数据同步模式：`merge` 只增改不删除（兼容存量）；`replace` 以外部对象为准，外部缺失的键会同步从表单数据中删除 |
 | isCol | `boolean \| string` | `false` | 声明但未参与渲染，兼容存量调用方 |
 | limit | `number` | `3` | 声明但未参与渲染（折叠由 BaseTableSearch 处理） |
 
@@ -235,7 +290,7 @@ const readonly = ref(true)
 ```ts
 interface BaseFormSchema {
 	// 根级
-	component?: string // 组件白名单 key；缺省回落 el-input；未命中白名单则渲染空白并告警
+	component?: string // 组件白名单 key；缺省回落 el-input；未命中白名单时告警一次并回退 el-input
 	hidden?: boolean // 为真值时该项不渲染（传函数会被当作真值，永久隐藏）
 	slot?: boolean // 标记该项使用同名具名插槽
 	col?: Record<string, unknown> // 该项 el-col 栅格，整体覆盖表单级 col
@@ -284,7 +339,7 @@ interface BaseFormSchema {
 
 Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePicker`、`ElRadioGroup` 等），与短名指向同一实现。内置包装（`Number` / `Money` / `Select` / `SelectV2` / `RemoteSelect`）**不生成** `El` 前缀别名，`ElSelect` / `ElRemoteSelect` 等写法不会命中。
 
-需要父容器才能工作的子项（`Radio` / `Checkbox` / `Option` / `OptionGroup` / `Button` / `ButtonGroup` 等）已从白名单移除：它们不能独立作为表单项，请改用对应的 `*Group` 控件 + `componentProp` 子项或具名插槽。`component` 写了未收录的 key 时，该项渲染为空白并触发 Vue 开发期告警。
+需要父容器才能工作的子项（`Radio` / `Checkbox` / `Option` / `OptionGroup` / `Button` / `ButtonGroup` 等）已从白名单移除：它们不能独立作为表单项，请改用对应的 `*Group` 控件 + `componentProp` 子项或具名插槽。`component` 写了未收录的 key 时，该项回退渲染为 `el-input`，并在开发期对该 key 告警一次（同一 key 不重复刷屏）。
 
 ### 内置包装参数
 
@@ -294,7 +349,7 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 | --- | --- | --- | --- |
 | `Select` | `options`、`labelName`、`valueName`、`multiple`、`filterable`、`clearable`（默认 `true`）、`placeholder`、`disabled` | `select(value, selected)` | 选项按 `labelName` / `valueName` 映射，选项上的 `disabled: true` 禁用该项；`value-key` 取 `valueName` |
 | `SelectV2` | `options`、`labelName`、`valueName`、`multiple`、`placeholder`、`disabled` | `change(value, selected)` | 适合大列表虚拟滚动；固定开启 `filterable` / `clearable` / `collapse-tags`（含折叠 tooltip） |
-| `RemoteSelect` | `api`（必填）、`params`、`searchKey`（默认 `'keyword'`）、`options`（回显项）、`labelName`、`valueName`、`multiple`、`placeholder`、`disabled` | `change(value, selected)` | v-model 存选项 value；`params` 与关键字合并后传给 `api`，分页参数由调用方放在 `params` 中 |
+| `RemoteSelect` | `api`（必填）、`params`、`searchKey`（默认 `'keyword'`）、`options`（回显项）、`labelName`、`valueName`、`multiple`、`placeholder`、`disabled` | `change(value, selected)` | v-model 存选项 value；`params` 与关键字合并后传给 `api`，分页参数由调用方放在 `params` 中；多选时已选项有内部缓存，换关键字/清空后标签不丢，`change` 的 `selected` 包含历史已选项 |
 | `Money` | `precision`（默认 `2`）、`placeholder` | — | v-model 固定回传字符串；过滤非法字符并在失焦时补齐小数位 |
 
 其余控件（`el-*` 与 `Number`）的 `componentProp` 直接透传对应组件属性，例如 `Input` 的 `maxlength`、`DatePicker` 的 `type` / `valueFormat`、`Tree` 的 `data` / `props`。
@@ -348,8 +403,9 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 ### 初始值与 v-model
 
 - **初始值**：绑定对象中该键有值（`0` / `false` / `''` 都算）→ `formItemProp.value`（同样保留 `0` / `false`）→ `''`；
-- **外部变化**：只增改不删除地合并进内部数据，外部删除某个键不会清空表单里的值；
-- **不覆盖已录入值**：schema 深度变化重新初始化时，内部已存在的键保持原值；
+- **外部变化（merge，默认）**：只增改不删除地合并进内部数据，外部删除某个键不会清空表单里的值；
+- **外部变化（replace）**：`syncMode="replace"` 时以外部对象为准，外部缺失的键会同步删除（适合「父级置 `{}` 即清空表单」「切换记录整体替换」的场景）；
+- **不覆盖已录入值**：schema 内容变化重新初始化时，内部已存在的键保持原值；
 - **双绑定**：`modelValue` 与 `form` 都可用，同时存在时 `modelValue` 优先；两个 `update:` 事件都会抛出，任选一个绑定即可。
 
 ### 校验与重置
@@ -362,9 +418,9 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 
 ### schema 同步与动态增删
 
-- schema 深度监听（`immediate`）：父级数组任一项深变化时，内部 schemaList 按新数组整体重建，并按「不覆盖已录入值」补齐缺失初始值；
+- schema 深度监听（`immediate`）：父级数组深变化时按**内容指纹**判断——内容与上次生效的 schema 一致（如模板内联 schema 仅因父级重渲染换了数组引用）时跳过重建，`addSchema` / `editSchema` / `removeSchema` 的结果不会被冲掉；内容真正变化时才按新数组整体重建，并按「不覆盖已录入值」补齐缺失初始值；
 - `addSchema` / `editSchema` / `removeSchema` 只操作内部副本，不反向修改父级 schema 数组；
-- 父级 schema 一旦深变化，内部此前的增删改结果会被重置（例如 `addSchema` 新增的项消失），需要持久化的字段请在父级 schema 中同步维护；
+- 父级 schema **内容**一旦真正变化，内部此前的增删改结果会被重置（例如 `addSchema` 新增的项消失），需要持久化的字段请在父级 schema 中同步维护；
 - `addSchema` 的 `position`：数字为下标（超出长度时插到末尾，负数视为追加），字符串为「插到该 prop 之后」（锚点不存在时追加到末尾）；
 - `removeSchema` 只移除表单项，`formData` 中的键与值保留，`getFormData()` / 提交数据仍会包含它；
 - 缺 `formItemProp.prop` 的项不参与渲染（避免多项共用 `formData[undefined]`），但仍保留在内部列表中，可被 `editSchema` / `removeSchema` 定位；
@@ -387,7 +443,7 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 
 ### 值处理细节
 
-- 字符串控件值自动 `trim`（还原 Vue2 的 `v-model.trim` 行为）；
+- 字符串控件值在**失焦时**裁掉首尾空格（还原 Vue2 的 `v-model.trim` 行为）；输入过程中不裁剪，中间空格与 textarea 换行可正常输入；
 - 默认控件均会传入 `clearable`（默认 `true`），`componentProp.clearable` 显式设置时以它为准；
 - `SelectV2` / `RemoteSelect` 的选项 label 会转成字符串，`Select` 不做 String 转换；三者的 `disabled` 都转成布尔值；
 - `Number`（BaseInputNumber）v-model 回传字符串，提交前请自行 `Number()`；`Money` 同样固定回传字符串。
@@ -397,7 +453,8 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 | 问题 | 结论 |
 | --- | --- |
 | 绑定对象里字段值是 `0` / `false` / `''`，会被 schema 默认值覆盖吗？ | 不会。只有键缺失或值为 `null` / `undefined` 才回落 `formItemProp.value` |
-| 为什么改了父级 schema 后，之前 `addSchema` 的项消失了？ | schema 深度监听会按父级数组整体重建内部列表，本地增删改随之重置；动态项请在父级 schema 中维护 |
+| 为什么改了父级 schema 后，之前 `addSchema` 的项消失了？ | 只有 schema **内容真正变化**才会重建；内容一致的重渲染（如模板内联 schema 换数组引用）不会冲掉本地增删改。动态项如需长期保留，请在父级 schema 中维护 |
+| `syncMode="replace"` 和默认 `merge` 怎么选？ | 父级只做局部更新（如补字段）用 `merge`；父级把绑定对象整体替换 / 置空来表达「全量重置」时用 `replace`，否则外部删掉的键会残留在表单里 |
 | `readonly` 下输入框还能聚焦、能选中文字？ | input 类控件用的是原生 `readonly` 语义（可聚焦不可编辑）；需要完全不可交互请改用 `disabled` |
 | 为什么 `readonly` 下 Select 完全点不动，但键盘仍可能操作？ | 非 input 控件用 `readonly-block` 屏蔽指针交互，没有禁用键盘；完全禁用请用 `disabled` |
 | `component` 写 `Radio` / `Button` 为什么不渲染？ | 这类需要父容器的子项已从白名单移除；请用 `RadioGroup` / `CheckboxGroup` + `componentProp` 子项或具名插槽 |
@@ -408,7 +465,8 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 | 为什么 `v-model` 收到的对象改了，表单没变化？ | 事件抛出的是深拷贝快照，父级改快照不会影响内部态 |
 | `hidden` 传函数为什么不生效？ | 内部按真值判断，函数会被当作 `true` 而永久隐藏，请传布尔值 |
 | 为什么日期区间宽度不是 240px？ | 宽度收窄只识别短名 `DatePicker` + `type` 含 `range`；`ElDatePicker` 别名不触发 |
-| 为什么控件输入的内容首尾空格被去掉了？ | 字符串值在回写时统一 `trim`，与 Vue2 版 `v-model.trim` 行为一致 |
+| 为什么控件输入的内容首尾空格被去掉了？ | 字符串值在**失焦时**统一 `trim`（输入过程不裁剪，中间空格与换行不受影响），与 Vue2 版 `v-model.trim` 行为一致 |
+| `component` 拼错会怎样？ | 该项回退渲染为 `el-input` 并在控制台对错误 key 告警一次，不再静默空白 |
 
 ## 相关组件
 
@@ -447,4 +505,90 @@ const formSchema = [
 ]
 
 const formText = computed(() => JSON.stringify(formData.value))
+
+/** 动态增删表单项演示 */
+const dynamicFormRef = ref()
+const dynamicFormData = ref<Record<string, unknown>>({ name: '' })
+const dynamicSchema = [{ component: 'Input', formItemProp: { prop: 'name', label: '姓名' } }]
+const dynamicTip = ref('')
+const dynamicFormText = computed(() => JSON.stringify(dynamicFormData.value))
+
+function addDept(): void {
+	dynamicFormRef.value?.addSchema(
+		[{ component: 'Input', formItemProp: { prop: 'dept', label: '部门', value: '' } }],
+		'name'
+	)
+	dynamicTip.value = '已添加部门字段'
+}
+
+function removeDept(): void {
+	dynamicFormRef.value?.removeSchema('dept')
+	dynamicTip.value = '已移除部门字段（formData 中 dept 仍保留）'
+}
+
+function hideName(): void {
+	dynamicFormRef.value?.editSchema({ hidden: true }, 'name')
+	dynamicFormRef.value?.clearValidate('name')
+	dynamicTip.value = '已隐藏姓名字段'
+}
+
+/** 编辑回填与安全校验演示 */
+const editFormRef = ref()
+const editFormData = ref<Record<string, unknown>>({})
+const editSchema = [
+	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' } },
+	{ component: 'Number', formItemProp: { prop: 'age', label: '年龄', value: 18 }, componentProp: { min: 0, max: 120 } },
+	{ component: 'Switch', formItemProp: { prop: 'enabled', label: '启用', value: true } }
+]
+const editTip = ref('')
+const editFormText = computed(() => JSON.stringify(editFormData.value))
+
+function fillEdit(): void {
+	editFormData.value = { staffCode: 'E001', age: 30, enabled: false }
+	editTip.value = '已回填工号 E001 / 年龄 30 / 停用'
+}
+
+async function submitEdit(): Promise<void> {
+	const valid = await editFormRef.value?.validateSafe()
+	editTip.value = valid
+		? `校验通过：${JSON.stringify(editFormRef.value?.getFormData())}`
+		: '校验未通过'
+}
+
+function resetAge(): void {
+	editFormRef.value?.resetFields('age')
+	editTip.value = '已重置年龄为默认值'
+}
+
+/** 控件事件联动下级选项演示 */
+const linkageFormRef = ref()
+const linkageFormData = ref<Record<string, unknown>>({})
+const linkageReadonly = ref(false)
+const linkageDeptDict: Record<string, Array<{ label: string; value: string }>> = {
+	HZ: [{ label: '人事部', value: 'HZ-HR' }],
+	SH: [{ label: '财务部', value: 'SH-FN' }]
+}
+const linkageSchema = [
+	{
+		component: 'Select',
+		formItemProp: { prop: 'company', label: '公司' },
+		componentProp: {
+			options: [
+				{ label: '杭州', value: 'HZ' },
+				{ label: '上海', value: 'SH' }
+			]
+		},
+		listeners: {
+			select: (_value: unknown, selected: unknown) => {
+				const companyCode = (selected as { value?: string })?.value || ''
+				linkageFormRef.value?.editSchema(
+					{ componentProp: { options: linkageDeptDict[companyCode] || [] } },
+					'dept'
+				)
+			}
+		}
+	},
+	{ component: 'Select', formItemProp: { prop: 'dept', label: '部门' }, componentProp: { options: [] } }
+]
+const linkageFormText = computed(() => JSON.stringify(linkageFormData.value))
 </script>

@@ -37,3 +37,48 @@
 .demo-block .demo-full {
 	width: 100%;
 }
+
+/* 文档预览宽屏：内容区 100% 展示，页面最低宽度 1200px */
+:root {
+	--vp-layout-max-width: 100%;
+}
+
+html,
+body {
+	min-width: 1200px;
+}
+
+/* 文档页内容区取消 688px / 992px / 1104px 限宽，铺满剩余宽度（右侧大纲保留） */
+.VPDoc .container,
+.VPDoc:not(.has-sidebar) .container,
+.VPDoc .content,
+.VPDoc:not(.has-sidebar) .content,
+.VPDoc .content-container,
+.VPDoc.has-aside .content-container {
+	max-width: 100% !important;
+}
+
+/* VitePress Markdown 的 table 样式（20px 外边距 / block 显示）会泄漏到 Element Plus 内部表格，
+   造成表头与表体之间出现空白行；此处重置，单元格边框与内边距仍由 Element Plus 提供 */
+.vp-doc .el-table table {
+	display: table;
+	margin: 0;
+	overflow: visible;
+}
+
+.vp-doc .el-table tr {
+	border-top: none;
+}
+
+/* 同理，VitePress 的列表样式（.vp-doc ul 的 padding-left / margin、.vp-doc li + li 的间距）
+   权重高于 Element Plus 的 .el-pager，会泄漏到分页页码列表，造成整组偏移与页码间距异常；
+   此处重置，分页恢复 Element Plus 默认对齐与间距 */
+.vp-doc .el-pagination ul {
+	margin: 0;
+	padding-left: 0;
+	list-style: none;
+}
+
+.vp-doc .el-pagination li {
+	margin-top: 0;
+}

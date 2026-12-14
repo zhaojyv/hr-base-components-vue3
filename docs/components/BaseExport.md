@@ -45,9 +45,37 @@ const exportParams = { month: '2026-12' }
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 结合搜索条件与总数校验
 
 `beforeExport` 返回 `false` 会直接中断，不进入 loading，也不发请求；提示由调用方负责。
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-input
+				v-model="exportSearchData.month"
+				style="width: 160px"
+				placeholder="导出月份"
+			/>
+			<BaseExport
+				:api="mockExportApi"
+				name="考勤明细.txt"
+				:params="exportParams"
+				:before-export="beforeExportList"
+				:callback="handleListExported"
+			/>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="total = 3">模拟查询到 3 条</el-button>
+			<el-button @click="total = 0">模拟 0 条数据</el-button>
+		</div>
+		<div class="demo-tip">
+			当前总数：{{ total }}；导出参数：{{ JSON.stringify(exportParams) }}；下载成功回调执行 {{ exportCallbackCount }} 次（总数 0 时点击导出只提示、不请求）
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -78,6 +106,26 @@ function beforeExport(): boolean {
 
 后端在无权限 / 无数据时仍返回 200，但响应体是 JSON 而不是文件。组件会把小于 1MB 的 Blob 按文本解析，命中 `success`（布尔）或 `status`（数字）任一信封即按业务结果处理，此时不会触发下载：
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<BaseExport
+				:api="envelopeApi"
+				name="信封演示.txt"
+				:callback="handleEnvelopeExported"
+			/>
+			<el-radio-group v-model="envelopeMode">
+				<el-radio value="error">错误 JSON 信封</el-radio>
+				<el-radio value="success">成功 JSON 信封</el-radio>
+				<el-radio value="file">正常文件流</el-radio>
+			</el-radio-group>
+		</div>
+		<div class="demo-tip">
+			当前返回：{{ envelopeModeText }}；只有判定为文件流才会提示「下载成功」并执行 callback（已执行 {{ envelopeCallbackCount }} 次）
+		</div>
+	</div>
+</ClientOnly>
+
 ```json
 { "status": 1, "message": "没有可导出的数据" }
 ```
@@ -85,6 +133,29 @@ function beforeExport(): boolean {
 命中后提示 `message`，因此后端只需保证错误响应体里带有 `message`（或 `msg` / `data.message`）即可。若信封里 `success: true`，组件会按导出成功处理并下载该 Blob（即下载到一段 JSON 文本），成功响应请务必返回真正的文件流。
 
 ### dataPath + callback + MIME
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-input
+				v-model="detailMonth"
+				style="width: 160px"
+				placeholder="导出月份"
+			/>
+			<BaseExport
+				:api="detailExportApi"
+				data-path="data"
+				name="考勤明细.xlsx"
+				mime-type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+				:params="{ month: detailMonth }"
+				:callback="handleDetailExported"
+			/>
+		</div>
+		<div class="demo-tip">
+			接口返回 { data: Blob }，通过 data-path 取文件流；callback 已执行 {{ detailCallbackCount }} 次，月份会随 params 传给接口
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -203,5 +274,75 @@ function handleExported(): void {
 - [BaseImport](./BaseImport.md)：单文件导入按钮（只回传 File，不发起请求）。
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { mockExportApi } from '../.vitepress/theme/mock'
+
+/** 结合搜索条件与总数校验演示 */
+const exportSearchData = ref({ month: '2026-12' })
+const total = ref(3)
+const exportParams = computed(() => ({ ...exportSearchData.value }))
+const exportCallbackCount = ref(0)
+
+function beforeExportList(): boolean {
+	if (!total.value) {
+		ElMessage.warning('当前没有可导出的数据')
+		return false
+	}
+	return true
+}
+
+function handleListExported(): void {
+	exportCallbackCount.value++
+}
+
+/** 错误 JSON 信封演示 */
+const envelopeMode = ref<'error' | 'success' | 'file'>('error')
+const envelopeCallbackCount = ref(0)
+const envelopeModeText = computed(() => {
+	if (envelopeMode.value === 'error') return '错误 JSON 信封（status: 1），点击导出应提示 message 且不下载'
+	if (envelopeMode.value === 'success') return '成功 JSON 信封（status: 0），会被当作文件下载（内容为 JSON 文本）'
+	return '正常文本文件流，触发下载并提示「下载成功」'
+})
+
+function envelopeApi(): Promise<unknown> {
+	return new Promise((resolve) => {
+		window.setTimeout(() => {
+			if (envelopeMode.value === 'error') {
+				resolve(
+					new Blob([JSON.stringify({ status: 1, message: '没有可导出的数据' })], { type: 'application/json' })
+				)
+			} else if (envelopeMode.value === 'success') {
+				resolve(new Blob([JSON.stringify({ status: 0, message: 'ok' })], { type: 'application/json' }))
+			} else {
+				resolve(new Blob(['demo export content'], { type: 'text/plain' }))
+			}
+		}, 300)
+	})
+}
+
+function handleEnvelopeExported(): void {
+	envelopeCallbackCount.value++
+}
+
+/** dataPath + callback + MIME 演示 */
+const detailMonth = ref('2026-12')
+const detailCallbackCount = ref(0)
+
+function detailExportApi(params?: Record<string, unknown>): Promise<unknown> {
+	return new Promise((resolve) => {
+		window.setTimeout(() => {
+			const month = String(params?.month || '')
+			resolve({
+				data: new Blob([`考勤明细 ${month}`], {
+					type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+				})
+			})
+		}, 300)
+	})
+}
+
+function handleDetailExported(): void {
+	detailCallbackCount.value++
+}
 </script>

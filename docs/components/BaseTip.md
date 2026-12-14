@@ -38,9 +38,26 @@
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 1. 图标 + 文案
 
 根节点是 `display: flex; align-items: center` 的横向容器，图标与文字各占一个 flex 项；默认没有间距，需要自己加 `gap`：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTip :style="{ gap: tipIconGap + 'px' }">
+			<el-icon><WarningFilled /></el-icon>
+			<span>排班发布后次日凌晨生效，请提前确认班次信息</span>
+		</BaseTip>
+		<div style="margin-top: 8px; display: flex; align-items: center; gap: 12px; max-width: 420px">
+			<span style="font-size: 12px; white-space: nowrap">gap：{{ tipIconGap }}px</span>
+			<el-slider v-model="tipIconGap" :min="0" :max="16" :step="2" />
+			<el-button size="small" @click="tipIconGap = 0">恢复默认</el-button>
+		</div>
+		<div class="demo-tip">根节点是 flex 横向容器，默认没有间距；gap=0 时图标与文字贴合，拖大 gap 即可看到间距变化。</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -55,6 +72,31 @@
 
 用 `margin-left: auto` 把按钮推到行尾：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTip>
+			<span>本月考勤数据将在 12-31 截止提交</span>
+			<el-button
+				link
+				type="primary"
+				:style="{ marginLeft: tipActionPush ? 'auto' : '0' }"
+				@click="handleTipAction"
+			>
+				去处理
+			</el-button>
+		</BaseTip>
+		<div style="margin-top: 8px">
+			<el-button size="small" @click="tipActionPush = !tipActionPush">
+				{{ tipActionPush ? '取消 margin-left: auto' : '设置 margin-left: auto' }}
+			</el-button>
+		</div>
+		<div class="demo-tip">
+			{{ tipActionPush ? '按钮已被推到行尾' : '按钮紧跟文字，未推到行尾' }}；「去处理」已点击
+			{{ tipActionCount }} 次{{ tipActionTip ? `：${tipActionTip}` : '' }}。
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <template>
 	<BaseTip>
@@ -67,6 +109,23 @@
 ### 3. 语义色提示（错误 / 警告）
 
 组件不带 `type`，需要语义色时用内联样式覆盖背景与文字色，样式属性会落在根节点上：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTip :style="tipToneStyle">{{ tipToneText }}</BaseTip>
+		<div style="margin-top: 8px">
+			<el-radio-group v-model="tipTone" size="small">
+				<el-radio-button value="danger">错误</el-radio-button>
+				<el-radio-button value="warning">警告</el-radio-button>
+				<el-radio-button value="success">成功</el-radio-button>
+				<el-radio-button value="info">信息</el-radio-button>
+			</el-radio-group>
+		</div>
+		<div class="demo-tip">
+			当前语义：{{ tipToneLabel }}；预览通过内联 style 覆盖 background 与 color 两组 CSS 变量，组件本身不带 type。
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -136,3 +195,43 @@
 - [BaseAction](./BaseAction.md)：提示条下方的操作区，同为白底条样式；
 - [BaseCard](./BaseCard.md)：需要在卡片内写说明时使用；
 - [BaseTableSearch](./BaseTableSearch.md)：提示条最常见的邻居（筛选区上方）。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { WarningFilled } from '@element-plus/icons-vue'
+
+/** 图标 + 文案演示 */
+const tipIconGap = ref(0)
+
+/** 提示条右侧操作按钮演示 */
+const tipActionPush = ref(true)
+const tipActionCount = ref(0)
+const tipActionTip = ref('')
+
+function handleTipAction(): void {
+	tipActionCount.value += 1
+	tipActionTip.value = '已模拟跳转到待处理列表'
+}
+
+/** 语义色提示演示 */
+type TipTone = 'danger' | 'warning' | 'success' | 'info'
+const tipTone = ref<TipTone>('danger')
+const tipToneTextMap: Record<TipTone, string> = {
+	danger: '导入失败 2 条，请下载失败明细后重新导入。',
+	warning: '本月考勤数据将在 12-31 截止提交，请尽快处理。',
+	success: '排班已发布，将在次日凌晨生效。',
+	info: '打卡数据以考勤机记录为准，异常数据需在当月内处理。'
+}
+const tipToneLabelMap: Record<TipTone, string> = {
+	danger: '错误（danger）',
+	warning: '警告（warning）',
+	success: '成功（success）',
+	info: '信息（info）'
+}
+const tipToneText = computed(() => tipToneTextMap[tipTone.value])
+const tipToneLabel = computed(() => tipToneLabelMap[tipTone.value])
+const tipToneStyle = computed(() => ({
+	background: `var(--el-color-${tipTone.value}-light-9)`,
+	color: `var(--el-color-${tipTone.value})`
+}))
+</script>

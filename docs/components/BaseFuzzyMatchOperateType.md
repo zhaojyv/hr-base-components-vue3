@@ -60,6 +60,25 @@ const officeEmpCode = ref('')
 
 ### 员工类型切换：主动清空已选值
 
+<ClientOnly>
+	<div class="demo-block">
+		<el-radio-group v-model="switchType" @change="handleSwitchType">
+			<el-radio :value="1">操作工</el-radio>
+			<el-radio :value="2">职能</el-radio>
+		</el-radio-group>
+		<div style="margin-top: 8px">
+			<BaseFuzzyMatchOperateType
+				v-model="switchEmpCode"
+				:type="switchType"
+				placeholder="先输入姓名选中，再切换类型观察清空"
+			/>
+		</div>
+		<div class="demo-tip">
+			当前类型：{{ switchType === 1 ? '操作工' : '职能' }}；已选工号：{{ switchEmpCode || '（空）' }}{{ switchTip ? `；${switchTip}` : '' }}
+		</div>
+	</div>
+</ClientOnly>
+
 切换 `type` 不会自动清空已选值、也不会自动重新请求，需要在页面侧处理：
 
 ```vue
@@ -87,6 +106,40 @@ function handleTypeChange(): void {
 ```
 
 ### 单选：change 取整行 + 多选
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div class="demo-col">
+				<BaseFuzzyMatchOperateType
+					v-model="singleOperateCode"
+					:type="1"
+					placeholder="操作工单选：输入「张」"
+					@change="handleSingleOperateChange"
+				/>
+			</div>
+			<div class="demo-col">
+				<BaseFuzzyMatchOperateType
+					v-model="multiOperateCodes"
+					:type="2"
+					multiple
+					collapse-tags
+					collapse-tags-tooltip
+					placeholder="职能多选：输入「李」"
+					@change="handleMultiOperateChange"
+				/>
+			</div>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="resetOperateSingle">清空单选</el-button>
+			<el-button @click="multiOperateCodes = []">清空多选</el-button>
+		</div>
+		<div class="demo-tip">
+			单选：{{ singleOperateCode || '（空）' }} / {{ singleOperateName || '（无姓名）' }}；多选工号：{{ multiOperateCodes.length ? multiOperateCodes.join('、') : '（空）' }}；最近
+			change：{{ multiOperateTip }}
+		</div>
+	</div>
+</ClientOnly>
 
 `change` 单选回传命中的整行选项对象，多选回传选项对象数组：
 
@@ -123,6 +176,18 @@ function handleMultiple(rows: Array<Record<string, unknown>>): void {
 ```
 
 ### 组件级适配器注入（覆盖全局数据源）
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseFuzzyMatchOperateType
+			v-model="adapterOperateCode"
+			:type="1"
+			:adapter="operateTypeAdapters"
+			placeholder="输入「操作」或「OP」查询局部 mock"
+		/>
+		<div class="demo-tip">当前工号：{{ adapterOperateCode || '（空）' }}；最近请求参数：{{ adapterOperateTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -208,7 +273,8 @@ app.use(BaseComponentsVue3, {
 - **空关键字**：防抖结束后关键字为空则立即清空选项、复位 loading，并递增请求序号丢弃在途响应。
 - **并发保护**：只接受最新一次请求的响应，过期响应的成功 / 失败 / `finally` 全部丢弃。
 - **类型切换**：`type` 变化只影响后续请求参数，不会清空已选值、不会自动重新查询，也不会丢弃当前选项；原工号可能不属于新类型，请页面侧重置（见「进阶用法」）。
-- **选中回传**：单选按 `valueName` 在当前选项中 `find`，命中回传整行对象；多选按选中值数组 `filter` 当前选项。
+- **选中回传**：优先在当前选项中按 `valueName` 匹配，未命中再查已选缓存（当前选项 + 已选缓存），命中回传整行对象；多选按选中值数组逐个反查。
+- **已选缓存与标签保留**：通过组件选中过的行会写入内部缓存；换关键字/清空关键字后已选标签仍显示「工号-姓名」，不会只剩裸工号；外部直接回显且无缓存时仍按原始工号展示。
 - **回显**：监听 `modelValue`（`deep` + `immediate`）写回内部选中值；选项中无对应项时只显示原始工号。
 - **清空按钮**：内部 `el-select` 固定 `clearable`，点击清除会回传空值并触发 `change`（单选为 `undefined`，多选为 `[]`），不会清空下拉选项。
 - **生命周期**：组件卸载时调用防抖的 `cancel()`，避免卸载后回调继续修改组件状态。
@@ -223,7 +289,8 @@ app.use(BaseComponentsVue3, {
 | 为什么 300ms 就请求，而另一个员工组件要 1 秒？ | 本组件防抖 300ms，[BaseFuzzyMatchEmp](./BaseFuzzyMatchEmp.md) 为 1000ms |
 | `params` 里也传了 `operateType` 会怎样？ | 会被 `type` 覆盖（合并顺序为 `params` → `keyword` → `operateType`） |
 | 编辑回显为什么只显示工号？ | 标签文案来自下拉选项，未搜索时选项为空；需要姓名请用 `change` 保存整行数据自行展示 |
-| 多选 `change` 回传的数组为什么少了几个？ | 只从当前下拉选项中匹配；切换搜索后旧选项被替换，历史选中项不在其中 |
+| 多选 `change` 回传的数组为什么少了几个？ | 优先从当前下拉选项匹配，未命中会查已选缓存；只有「外部直接回显且从未在组件内选中过」的值拿不到整行对象 |
+| 换关键字后已选标签为什么还在？ | 通过组件选中过的行有内部缓存，换/清空关键字只替换下拉选项，已选标签不受影响 |
 | 清空输入框会发生什么？ | 防抖结束时清空选项与 loading，并丢弃在途响应；已选中的值不会被自动清空 |
 | 没注入 `fuzzyMatchOperateType` 会怎样？ | 控制台警告，输入关键字也不会有选项，loading 正常复位 |
 | 接口报错后还能重试吗？ | 能。失败会提示并清空选项，再次输入即可重新查询 |
@@ -235,8 +302,70 @@ app.use(BaseComponentsVue3, {
 - [BaseSearch](./BaseSearch.md)：通用远程搜索下拉，可自定义请求与字段映射。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 const operateEmpCode = ref('')
 const officeEmpCode = ref('')
+
+/** 员工类型切换演示 */
+const switchType = ref(1)
+const switchEmpCode = ref('')
+const switchTip = ref('')
+
+function handleSwitchType(): void {
+	switchEmpCode.value = ''
+	switchTip.value = '类型已切换，已主动清空工号'
+}
+
+watch(switchEmpCode, (value) => {
+	if (value) switchTip.value = ''
+})
+
+/** 单选 change + 多选演示 */
+const singleOperateCode = ref('')
+const singleOperateName = ref('')
+const multiOperateCodes = ref<string[]>([])
+const multiOperateTip = ref('（未变化）')
+
+function handleSingleOperateChange(row?: { psnname?: string }): void {
+	singleOperateName.value = row?.psnname || ''
+}
+
+function handleMultiOperateChange(rows: Array<Record<string, unknown>>): void {
+	multiOperateTip.value = rows.length ? rows.map((row) => String(row.psncode)).join('、') : '（空数组）'
+}
+
+function resetOperateSingle(): void {
+	singleOperateCode.value = ''
+	singleOperateName.value = ''
+}
+
+/** 组件级适配器演示（局部 mock，按 operateType 返回不同人群） */
+const operateTypeEmployees: Record<number, Array<{ psncode: string; psnname: string }>> = {
+	1: [
+		{ psncode: 'OP001', psnname: '操作工甲' },
+		{ psncode: 'OP002', psnname: '操作工乙' }
+	],
+	2: [{ psncode: 'OF001', psnname: '职能丙' }]
+}
+const adapterOperateCode = ref('')
+const adapterOperateTip = ref('（未请求）')
+const operateTypeAdapters = {
+	fuzzyMatchOperateType: (params: Record<string, unknown>) => {
+		adapterOperateTip.value = JSON.stringify({ keyword: params.keyword, operateType: params.operateType })
+		return new Promise((resolve) => {
+			setTimeout(() => {
+				const key = String(params.keyword || '')
+				const rows = operateTypeEmployees[Number(params.operateType)] || []
+				resolve({
+					data: {
+						employeeWorkListRes: rows.filter(
+							(item) => item.psnname.includes(key) || item.psncode.includes(key)
+						)
+					}
+				})
+			}, 300)
+		})
+	}
+}
 </script>

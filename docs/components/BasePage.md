@@ -34,6 +34,8 @@
 </template>
 ```
 
+> 以上为布局示意，省略 `searchSchema`、`columns`、`api` 与 `handleSearch` / `handleReset` 的业务定义。
+
 页面里没有表格时同样可用，内边距与整页高度仍然生效：
 
 ```vue
@@ -50,6 +52,36 @@
 ### 1. 依赖父级确定高度（应用外壳）
 
 根节点是 `height: 100%`，`100%` 相对父元素计算。父容器没有确定高度时整页高度塌陷、表格撑不开，需要像下面这样给出高度：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="height: 240px; background: #f5f7fa; border: 1px dashed var(--el-border-color-light)">
+			<div :style="{ height: pageShellHeight }">
+				<BasePage>
+					<div
+						class="BaseTableSearch"
+						style="padding: 6px 10px; background: #fff; border: 1px dashed var(--el-border-color)"
+					>
+						筛选区（对应 .BaseTableSearch，flex-shrink: 0）
+					</div>
+					<div class="BaseTable">表格区（对应 .BaseTable，flex: 1，自动占满剩余高度）</div>
+				</BasePage>
+			</div>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="pageShellHeight = pageShellHeight === '100%' ? 'auto' : '100%'">
+				切换父容器高度（当前 {{ pageShellHeight }}）
+			</el-button>
+		</div>
+		<div class="demo-tip">
+			父容器高度：{{ pageShellHeight }}；{{
+				pageShellHeight === '100%'
+					? '相对外层 240px，BasePage 撑满、表格区占满剩余高度'
+					: 'auto 时 BasePage 的 height: 100% 失效，内容按自身高度撑开'
+			}}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <!-- 布局组件：顶栏 60px，内容区占满剩余视口 -->
@@ -72,6 +104,35 @@
 ### 2. 自定义滚动区（不依赖 `.BaseTable`）
 
 BasePage 只对 `.BaseTableSearch` 与 `.BaseTable` 做弹性处理。自己的容器要滚动，需要按同样规则声明：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="height: 240px; overflow: hidden; background: #f5f7fa">
+			<BasePage>
+				<div style="padding: 8px 16px; background: #fff; border: 1px solid var(--el-border-color-light)">
+					固定高度的卡片区（BaseCard）
+				</div>
+				<div :style="pageBodyStyle">
+					<p
+						v-for="i in 12"
+						:key="i"
+						style="margin: 0 0 8px"
+					>
+						第 {{ i }} 行内容 —— 内容区超出高度时需要独立滚动
+					</p>
+				</div>
+			</BasePage>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="pageBodyMinHeightZero = !pageBodyMinHeightZero">
+				切换 min-height：{{ pageBodyMinHeightZero ? '0' : 'auto' }}
+			</el-button>
+		</div>
+		<div class="demo-tip">
+			{{ pageBodyMinHeightZero ? 'min-height: 0，内容区可独立滚动' : 'min-height: auto，内容撑高后不会滚动（外层已 overflow: hidden 裁剪）' }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -96,6 +157,53 @@ BasePage 只对 `.BaseTableSearch` 与 `.BaseTable` 做弹性处理。自己的�
 ### 3. 同页两个表格区域平分高度
 
 `.BaseTable` 都是 `flex: 1`，两个表格同时存在时平分剩余高度，各自独立滚动：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="height: 260px; background: #f5f7fa">
+			<BasePage>
+				<div
+					class="BaseTableSearch"
+					style="padding: 6px 10px; background: #fff; border: 1px dashed var(--el-border-color)"
+				>
+					筛选区（对应 .BaseTableSearch，height 固定不被压缩）
+				</div>
+				<div class="BaseTable">
+					<p style="margin: 0 0 8px; color: var(--el-text-color-secondary)">表格一（api.getTopList）</p>
+					<p
+						v-for="i in 8"
+						:key="`top-${i}`"
+						style="margin: 0 0 6px"
+					>
+						表格一行 {{ i }}
+					</p>
+				</div>
+				<div
+					v-if="pageTwoTables"
+					class="BaseTable"
+					style="margin-top: 8px"
+				>
+					<p style="margin: 0 0 8px; color: var(--el-text-color-secondary)">表格二（api.getBottomList）</p>
+					<p
+						v-for="i in 8"
+						:key="`bottom-${i}`"
+						style="margin: 0 0 6px"
+					>
+						表格二行 {{ i }}
+					</p>
+				</div>
+			</BasePage>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="pageTwoTables = !pageTwoTables">
+				{{ pageTwoTables ? '移除第二个表格' : '添加第二个表格' }}
+			</el-button>
+		</div>
+		<div class="demo-tip">
+			{{ pageTwoTables ? '两个 .BaseTable 平分剩余高度，各自独立滚动' : '单个 .BaseTable 占满剩余高度' }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -167,3 +275,23 @@ BasePage 只对 `.BaseTableSearch` 与 `.BaseTable` 做弹性处理。自己的�
 - [BaseTable](./BaseTable.md)：表格区，`flex: 1` 自动撑满并在内部滚动；
 - [BaseAction](./BaseAction.md)：表格上方的操作按钮条；
 - [BaseTip](./BaseTip.md)：页面顶部的规则说明提示条。
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+/** 依赖父级确定高度演示：100% 撑满外层，auto 时高度塌陷 */
+const pageShellHeight = ref('100%')
+
+/** 自定义滚动区演示：min-height 置 0 才能让 flex 子项独立滚动 */
+const pageBodyMinHeightZero = ref(true)
+const pageBodyStyle = computed(() => ({
+	flex: 1,
+	minHeight: pageBodyMinHeightZero.value ? '0' : 'auto',
+	overflow: 'auto',
+	padding: '10px 16px',
+	background: '#fff'
+}))
+
+/** 两个表格平分高度演示：切换第二个 .BaseTable 是否存在 */
+const pageTwoTables = ref(true)
+</script>

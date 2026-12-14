@@ -41,9 +41,27 @@ function handleTreeSubmit(payload: { codes: string[]; names: string }): void {
 
 ## 进阶用法
 
+以下用法均提供在线预览，可直接交互。
+
 ### 页面重置：clearTree + 同步清空 v-model
 
 `clearTree()` 只清组件内部状态，不同步回写父级，重置时需同时清空绑定值：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseCompanyTree
+			ref="resetTreeRef"
+			v-model="resetOrgCodes"
+			@tree-submit="handleResetTreeSubmit"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="handleResetTree">重置</el-button>
+		</div>
+		<div class="demo-tip">
+			当前 v-model：{{ resetOrgCodes.join('、') || '（空）' }}；{{ resetTip }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -71,6 +89,19 @@ function handleReset(): void {
 
 适配器可以返回 Promise，也可以直接返回数据对象（内部统一 `Promise.resolve` 包装）：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseCompanyTree
+			v-model="syncOrgCodes"
+			:adapter="syncCompanyAdapter"
+			@tree-submit="handleSyncSubmit"
+		/>
+		<div class="demo-tip">
+			使用同步返回的组件级适配器（同步返回集团 - 人事部 / 财务部）；已选：{{ syncOrgCodes.join('、') || '（空）' }}；名称：{{ syncTip }}
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import type { BaseAdapters } from 'hr-base-components-vue3'
@@ -90,6 +121,18 @@ const companyAdapters: Partial<BaseAdapters> = {
 ### 用 treeSubmit 拿到名称与节点
 
 输入框文案由组件维护，列表页或导出场景还需要部门名称时，直接取 `treeSubmit` 载荷：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseCompanyTree
+			v-model="submitOrgCodes"
+			@tree-submit="handleNameSubmit"
+		/>
+		<div class="demo-tip">
+			names：{{ submitOrgNames || '（空）' }}；codes：{{ submitOrgCodes.join('、') || '（空）' }}；nodes：{{ submitNodeText }}
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -120,7 +163,8 @@ function handleTreeSubmit(payload: {
 
 | 属性名 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| modelValue | `string[]` | `undefined` | v-model 绑定值：已选部门主键（`pkOrgId`）数组；非数组值按空数组处理 |
+| modelValue | `string[]` | `undefined` | v-model 绑定值：已选部门主键（`pkOrgId`）数组；非数组值按空数组处理。非空值在树加载完成后回填勾选态与名称文案（按树数据反查），空数组 / `undefined` 会清空名称与勾选态 |
+| checkStrictly | `boolean` | `false` | 父子节点是否不关联（透传 `el-tree` 的 `check-strictly`）：默认级联勾选，回显只含父级编码时会把全部子部门勾上、提交范围被放大；需要「回显什么就提交什么」的场景传 `true` |
 | adapter | `Partial<BaseAdapters>` | `null` | 组件级适配器，优先于全局注入 |
 
 组件没有 `multiple` / `clearable` 等开关：固定多选部门、输入框固定可清空、弹窗宽度固定 `500px`。
@@ -191,7 +235,7 @@ app.use(BaseComponentsVue3, {
 - **部门收集**：只取「最上层被勾选的部门」，其下级由该部门代表；不会把整棵子树的编码全部返回。
 - **确认**：构建载荷 → 更新内部 `selectedCodes` / `selectedNames` → 抛 `update:modelValue` + `treeSubmit` → 关闭弹窗。
 - **输入框清除**：清空内部已选并关闭弹窗，同时抛空的 `update:modelValue` + `treeSubmit`。
-- **v-model 同步**：监听 `modelValue`（`immediate`）。传入非空数组时只更新内部编码；传入空数组 / `undefined` 时额外清空输入框名称回显与树勾选态，避免残留上一次文案。
+- **v-model 同步**：监听 `modelValue`（`immediate`）。传入非空数组时在树加载完成后回填勾选态，并按树数据反查组织名称写入输入框（父级切换记录/预置回显都能显示名称）；传入空数组 / `undefined` 时清空输入框名称回显与树勾选态，避免残留上一次文案。
 - **空数据**：`el-tree` 的 `empty-text` 固定为「暂无数据」。
 
 ## 常见问题（FAQ）
@@ -215,12 +259,73 @@ app.use(BaseComponentsVue3, {
 - [BaseQueryEmployeeMultiple](./BaseQueryEmployeeMultiple.md)：人员多选，常与部门筛选组合使用。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const orgCodes = ref<string[]>([])
 const companyTip = ref('（未选择）')
 
 function handleCompanySubmit(payload: { codes: string[]; names: string }): void {
 	companyTip.value = payload.codes.length ? `${payload.names}（${payload.codes.join('、')}）` : '（未选择）'
+}
+
+/** 页面重置演示：clearTree 只清内部状态，需要父级同步清空 v-model */
+const resetTreeRef = ref<{ clearTree: () => void }>()
+const resetOrgCodes = ref<string[]>([])
+const resetTip = ref('选择部门确认后点「重置」，观察 clearTree 的效果')
+
+function handleResetTreeSubmit(payload: { codes: string[]; names: string }): void {
+	resetTip.value = `已选：${payload.names || '（空）'}`
+}
+
+function handleResetTree(): void {
+	resetTreeRef.value?.clearTree()
+	resetOrgCodes.value = []
+	resetTip.value = 'clearTree() 已执行，父级 v-model 已同步清空（clearTree 不抛事件）'
+}
+
+/** 组件级同步适配器演示：直接返回数据对象，内部统一 Promise.resolve 包装 */
+const syncOrgCodes = ref<string[]>([])
+const syncTip = ref('（未选择）')
+const syncCompanyAdapter = {
+	getCompanyTree: () => ({
+		status: 0,
+		data: {
+			orgTreeDtoList: [
+				{
+					pkOrgId: 'S001',
+					orgName: '同步返回集团',
+					orgType: 1,
+					childList: [
+						{ pkOrgId: 'S101', orgName: '同步人事部', orgType: 2 },
+						{ pkOrgId: 'S102', orgName: '同步财务部', orgType: 2 }
+					]
+				}
+			]
+		}
+	})
+}
+
+function handleSyncSubmit(payload: { codes: string[]; names: string }): void {
+	syncTip.value = payload.names || '（空）'
+}
+
+/** treeSubmit 载荷演示：同时拿到 codes / names / nodes */
+const submitOrgCodes = ref<string[]>([])
+const submitOrgNames = ref('')
+const submitNodes = ref<Array<{ pkOrgId: string; orgName: string }>>([])
+const submitNodeText = computed(() =>
+	submitNodes.value.length
+		? `${submitNodes.value.length} 个：${submitNodes.value.map((node) => node.orgName).join('、')}`
+		: '（空）'
+)
+
+function handleNameSubmit(payload: {
+	codes: string[]
+	names: string
+	nodes: Array<{ pkOrgId: string; orgName: string }>
+}): void {
+	submitOrgCodes.value = payload.codes
+	submitOrgNames.value = payload.names
+	submitNodes.value = payload.nodes
 }
 </script>

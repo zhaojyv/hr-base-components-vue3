@@ -45,6 +45,20 @@ app.use(BaseComponentsVue3, {
 
 ### 1. 加密串走通用解密接口
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSensitive
+			:sensitive-data="encDemoRow.masked"
+			:encryption="encDemoRow.payload"
+			:adapter="encDemoAdapter"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="switchEncDemoRow">切换一行脱敏数据</el-button>
+		</div>
+		<div class="demo-tip">{{ encTip }}（点击眼睛图标调用组件级适配器 getDecryContent，返回与脱敏值匹配的明文）</div>
+	</div>
+</ClientOnly>
+
 后端只下发密文时，把密文传给 `encryption`，组件调用 `getDecryContent({ content })` 并读取返回值里的 `data` 作为明文（该通道不做 `status` 判定）：
 
 ```vue
@@ -61,6 +75,22 @@ app.use(BaseComponentsVue3, {
 
 ### 2. 自定义取数函数（优先级高于 params）
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSensitive
+			:sensitive-data="detailDemoRow.idCardMasked"
+			:params="detailDemoRow.params"
+			:detail-fn="detailDemoRow.fetchDetail"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="switchDetailDemoRow">切换员工</el-button>
+		</div>
+		<div class="demo-tip">
+			{{ detailDemoTip }}
+		</div>
+	</div>
+</ClientOnly>
+
 `detailFn` 的返回值即明文（组件不再解包 `data`，需要自己取字段）：
 
 ```vue
@@ -71,6 +101,24 @@ app.use(BaseComponentsVue3, {
 ```
 
 ### 3. 表格单元格 + 4 位分组
+
+<ClientOnly>
+	<div class="demo-block">
+		<el-table :data="bankDemoRows" border size="small">
+			<el-table-column prop="staffName" label="姓名" width="90" />
+			<el-table-column label="银行卡号" min-width="170">
+				<template #default="{ row }">
+					<BaseSensitive
+						:sensitive-data="row.bankCardMasked"
+						:detail-fn="row.fetchBankCard"
+						group-four
+					/>
+				</template>
+			</el-table-column>
+		</el-table>
+		<div class="demo-tip">点击眼睛查看明文；groupFour 只对展示文本按 4 位分组（行数据为页面局部 mock）</div>
+	</div>
+</ClientOnly>
 
 放在 `BaseTable` 的同名列插槽中，按行传入脱敏值与取数函数；`groupFour` 让银行卡号按 4 位分组显示：
 
@@ -181,6 +229,71 @@ await sensitiveRef.value?.onDetail()
 - [组件库总览](../index.md#适配器配置)：全局 / 组件级适配器注入方式。
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 /** 业务取数参数：按 employee + phone 字段调用 getSensitiveFields（文档站已 mock） */
 const sensitiveParams = { bizSource: 'employee', field: 'phone', uniqueId: 'E001' }
+
+/** 加密串走通用解密接口演示：切换行触发状态重置，可重新点击眼睛取明文 */
+const encDemoRows = [
+	{ masked: '138****1234', payload: 'enc-demo-13800001234', plain: '13800001234' },
+	{ masked: '139****5678', payload: 'enc-demo-13900005678', plain: '13900005678' }
+]
+const encDemoIndex = ref(0)
+const encDemoRow = computed(() => encDemoRows[encDemoIndex.value])
+const encDemoAdapter = {
+	getDecryContent: ({ content }: { content: string }) => {
+		const hit = encDemoRows.find((row) => row.payload === content)
+		return new Promise((resolve) => setTimeout(() => resolve({ data: hit?.plain }), 300))
+	}
+}
+const encTip = ref('密文非空时优先走 getDecryContent 通道')
+
+function switchEncDemoRow(): void {
+	encDemoIndex.value = (encDemoIndex.value + 1) % encDemoRows.length
+	encTip.value = `已切换到 ${encDemoRow.value.masked}，点击眼睛重新解密`
+}
+
+/** 自定义取数函数演示：detailFn 优先于 params，返回该员工的身份证明文 */
+interface SensitiveDemoRow {
+	idCardMasked: string
+	params: Record<string, unknown>
+	fetchDetail: () => Promise<unknown>
+}
+
+const detailDemoRows: SensitiveDemoRow[] = [
+	{
+		idCardMasked: '3301**********1234',
+		params: { bizSource: 'employee', field: 'idCard', uniqueId: 'E001' },
+		fetchDetail: () => Promise.resolve('330102199001011234')
+	},
+	{
+		idCardMasked: '3101**********5678',
+		params: { bizSource: 'employee', field: 'idCard', uniqueId: 'E002' },
+		fetchDetail: () => new Promise((resolve) => setTimeout(() => resolve('310104199202025678'), 400))
+	}
+]
+const detailDemoIndex = ref(0)
+const detailDemoRow = computed(() => detailDemoRows[detailDemoIndex.value])
+const detailDemoTip = computed(
+	() => `当前员工 ${detailDemoRow.value.params.uniqueId}：同时传了 params 与 detailFn，实际走 detailFn 返回明文`
+)
+
+function switchDetailDemoRow(): void {
+	detailDemoIndex.value = (detailDemoIndex.value + 1) % detailDemoRows.length
+}
+
+/** 表格单元格 + 4 位分组演示：行数据为页面局部 mock，detailFn 返回银行卡明文 */
+const bankDemoRows = [
+	{
+		staffName: '张三',
+		bankCardMasked: '6222********1234',
+		fetchBankCard: () => Promise.resolve('6222020200001234')
+	},
+	{
+		staffName: '李四',
+		bankCardMasked: '6217********5678',
+		fetchBankCard: () => new Promise((resolve) => setTimeout(() => resolve('6217000011115678'), 400))
+	}
+]
 </script>

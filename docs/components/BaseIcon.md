@@ -59,7 +59,7 @@ SVG 图标组件：基于宿主注入的 svg sprite，按 `#icon-{icon}` 引用�
 
 ## 适用场景
 
-- 文件类型图标（PDF / WORD / EXCEL 等 66 个内置图标）；
+- 文件类型图标（PDF / WORD / EXCEL 等）与通用图标；完整清单见下方「图标总览」；
 - 操作按钮、列表项前的小图标，需要跟随文字颜色与字号；
 - 图标来自宿主自己的 svg sprite（与 Element Plus 图标包并存）；
 - 临时使用一张 http(s) 外链 svg 并需要单色着色；
@@ -86,6 +86,35 @@ SVG 图标组件：基于宿主注入的 svg sprite，按 `#icon-{icon}` 引用�
 
 ### 1. 使用库内置图标
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<BaseIcon icon="PDF" :size="28" />
+			<BaseIcon icon="WORD" :size="28" />
+			<BaseIcon icon="EXCEL" :size="28" />
+			<BaseIcon icon="PPT" :size="28" />
+			<BaseIcon icon="IMAGE" :size="28" />
+			<BaseIcon icon="ZIP" :size="28" />
+			<BaseIcon icon="book" :size="28" />
+			<BaseIcon icon="car" :size="28" />
+		</div>
+		<div class="demo-row" style="margin-top: 12px">
+			<el-select v-model="iconGalleryName" style="width: 140px">
+				<el-option
+					v-for="name in iconGalleryOptions"
+					:key="name"
+					:label="name"
+					:value="name"
+				/>
+			</el-select>
+			<el-slider v-model="iconGallerySize" :min="16" :max="48" style="width: 200px" />
+			<BaseIcon :icon="iconGalleryName" :size="iconGallerySize" color="#409eff" />
+			<span>当前：{{ iconGalleryName }} / {{ iconGallerySize }}px</span>
+		</div>
+		<div class="demo-tip">以上均为库内置图标（src/assets/svg），通过文档站的 sprite 渲染；选择图标、拖动滑杆即可实时切换。</div>
+	</div>
+</ClientOnly>
+
 内置图标位于 `src/assets/svg`，需要在宿主入口引入一次（构建期由 `vite-plugin-svg-icons` 注入 sprite）：
 
 ```ts
@@ -100,9 +129,34 @@ import 'hr-base-components-vue3/svg-icons'
 </template>
 ```
 
-内置图标共 66 个：文件类型图标（`PDF`、`DOC`、`EXCEL`、`PPT`、`IMAGE`、`ZIP` 等）以及 `book`、`car`、`rounded` 等通用图标；`symbolId` 为 `icon-[name]`，sprite 注入到 `body` 末尾（`customDomId: __svg__icons__dom__`）。
+内置图标包括文件类型图标（`PDF`、`DOC`、`EXCEL`、`PPT`、`IMAGE`、`ZIP` 等）以及 `book`、`car`、`rounded` 等通用图标；完整清单见下方「图标总览」。`symbolId` 为 `icon-[name]`，sprite 注入到 `body` 末尾（`customDomId: __svg__icons__dom__`）。
 
 ### 2. 按文件扩展名映射图标
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<div
+				v-for="file in iconFileList"
+				:key="file.id"
+				class="demo-row"
+				style="min-width: 150px"
+			>
+				<BaseIcon :icon="iconResolve(file.name)" :size="20" />
+				<span>{{ file.name }}</span>
+			</div>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="addIconFile('季度报告.pdf')">添加 .pdf</el-button>
+			<el-button @click="addIconFile('人员名单.xlsx')">添加 .xlsx</el-button>
+			<el-button @click="addIconFile('培训课件.pptx')">添加 .pptx</el-button>
+			<el-button @click="addIconFile('现场照片.png')">添加 .png</el-button>
+			<el-button @click="addIconFile('未知格式.abc')">添加未知后缀</el-button>
+			<el-button @click="iconFileList = []">清空</el-button>
+		</div>
+		<div class="demo-tip">最近映射：{{ iconFileTip }}</div>
+	</div>
+</ClientOnly>
 
 文件列表里通常需要「后缀 → 图标名」的映射，内置图标名与常见后缀对应，未命中时回落到 `OTHER`：
 
@@ -139,6 +193,29 @@ function resolveIcon(fileName: string): string {
 
 ### 3. 跟随字号缩放（`em` 尺寸）
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<span :style="{ fontSize: `${iconEmFontSize}px` }">
+				<BaseIcon icon="book" size="1em" color="#67c23a" />
+				{{ iconEmFontSize }}px 字号下的 1em 图标
+			</span>
+		</div>
+		<div class="demo-row" style="margin-top: 12px">
+			<span style="font-size: 20px">
+				<BaseIcon icon="PDF" size="1em" />
+				20px 字号
+			</span>
+			<span style="font-size: 12px">
+				<BaseIcon icon="PDF" size="1em" />
+				12px 字号
+			</span>
+			<el-slider v-model="iconEmFontSize" :min="12" :max="36" style="width: 220px" />
+		</div>
+		<div class="demo-tip">拖动滑杆改变父级字号，size="1em" 的图标随文字一起缩放；当前 {{ iconEmFontSize }}px。</div>
+	</div>
+</ClientOnly>
+
 `size` 传带单位的字符串会原样使用，用 `em` 即可让图标跟随父级字号变化：
 
 ```vue
@@ -153,6 +230,40 @@ function resolveIcon(fileName: string): string {
 	</span>
 </template>
 ```
+
+## 图标总览
+
+库内置 `{{ iconNames.length }}` 个 SVG 图标（`src/assets/svg`），文档站已注册 sprite，可直接通过 `<BaseIcon :icon="名称" />` 使用；点击任意图标可复制用法。
+
+<ClientOnly>
+	<div class="demo-block">
+		<div
+			class="icon-gallery"
+			style="display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px"
+		>
+			<div
+				v-for="name in iconNames"
+				:key="name"
+				:title="`点击复制 ${name} 的用法`"
+				class="icon-gallery-item"
+				role="button"
+				tabindex="0"
+				style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; cursor: pointer"
+				@click="copyIconUsage(name)"
+				@keydown.enter.prevent="copyIconUsage(name)"
+				@keydown.space.prevent="copyIconUsage(name)"
+			>
+				<BaseIcon :icon="name" :size="24" />
+				<span
+					style="font-size: 12px; line-height: 1.2; color: var(--el-text-color-secondary); text-align: center; word-break: break-all"
+				>
+					{{ name }}
+				</span>
+			</div>
+		</div>
+		<div class="demo-tip">共 {{ iconNames.length }} 个图标</div>
+	</div>
+</ClientOnly>
 
 ## Props
 
@@ -249,3 +360,90 @@ import 'virtual:svg-icons-register'
 - [BaseTitle](./BaseTitle.md)：区块标题的 `icon` 插槽常放本组件；
 - [BaseTip](./BaseTip.md)：提示条内「图标 + 文案」的横向组合；
 - [BaseAction](./BaseAction.md)：操作栏里按钮前的图标。
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+
+/** 库内置 SVG 图标：扫描 src/assets/svg，新增图标自动同步到总览 */
+const iconModules = import.meta.glob('../../src/assets/svg/*.svg')
+const iconNames = Object.keys(iconModules)
+	.map((path) => path.replace(/^.*\//, '').replace(/\.svg$/, ''))
+	.sort((a, b) => a.localeCompare(b))
+
+/** 复制图标用法：优先 Clipboard API，非安全上下文（如局域网 HTTP）回退 execCommand */
+async function copyIconUsage(name: string): Promise<void> {
+	const text = `<BaseIcon icon="${name}" />`
+	try {
+		if (navigator.clipboard && window.isSecureContext) {
+			await navigator.clipboard.writeText(text)
+		} else {
+			const textarea = document.createElement('textarea')
+			textarea.value = text
+			textarea.style.position = 'fixed'
+			textarea.style.opacity = '0'
+			document.body.appendChild(textarea)
+			textarea.select()
+			document.execCommand('copy')
+			document.body.removeChild(textarea)
+		}
+		ElMessage.success(`已复制：${text}`)
+	} catch {
+		ElMessage.error('复制失败，请手动复制')
+	}
+}
+
+/** 使用库内置图标演示 */
+const iconGalleryOptions = [
+	'PDF',
+	'WORD',
+	'DOCX',
+	'EXCEL',
+	'XLSX',
+	'PPT',
+	'PPTX',
+	'IMAGE',
+	'ZIP',
+	'book',
+	'car',
+	'rounded',
+	'OTHER'
+]
+const iconGalleryName = ref('PDF')
+const iconGallerySize = ref(28)
+
+/** 按文件扩展名映射图标演示 */
+const iconFileMap: Record<string, string> = {
+	pdf: 'PDF',
+	doc: 'DOC',
+	docx: 'DOCX',
+	xls: 'XLS',
+	xlsx: 'XLSX',
+	ppt: 'PPT',
+	pptx: 'PPTX',
+	png: 'PNG',
+	jpg: 'JPG',
+	jpeg: 'JPEG',
+	zip: 'ZIP'
+}
+
+function iconResolve(fileName: string): string {
+	const ext = fileName.split('.').pop()?.toLowerCase() || ''
+	return iconFileMap[ext] || 'OTHER'
+}
+
+let iconFileSeq = 0
+const iconFileList = ref<Array<{ id: number; name: string }>>([
+	{ id: ++iconFileSeq, name: '考勤汇总.xlsx' },
+	{ id: ++iconFileSeq, name: '操作手册.pdf' }
+])
+const iconFileTip = ref('（未变化）')
+
+function addIconFile(name: string): void {
+	iconFileList.value.unshift({ id: ++iconFileSeq, name })
+	iconFileTip.value = `${name} → ${iconResolve(name)}`
+}
+
+/** 跟随字号缩放演示 */
+const iconEmFontSize = ref(20)
+</script>

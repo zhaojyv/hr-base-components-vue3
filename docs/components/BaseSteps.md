@@ -53,6 +53,31 @@ const stepList = [{ title: '填写信息' }, { title: '确认信息' }, { title:
 
 `desc` 展示在标题下方（10px 次级文字色），适合补充「录入基本信息」这类说明：
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSteps
+			:index="descStep"
+			:list="descStepList"
+		/>
+		<div style="margin-top: 8px">
+			<el-button
+				:disabled="descStep === 1"
+				@click="descStep -= 1"
+			>
+				上一步
+			</el-button>
+			<el-button
+				type="primary"
+				:disabled="descStep === descStepList.length"
+				@click="descStep += 1"
+			>
+				下一步
+			</el-button>
+		</div>
+		<div class="demo-tip">{{ descStepTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <BaseSteps
 	:index="step"
@@ -67,6 +92,31 @@ const stepList = [{ title: '填写信息' }, { title: '确认信息' }, { title:
 ### 2. 与页面状态联动（上一步 / 下一步）
 
 步骤切换由页面控制，`index` 变化即时生效（组件内部是 `computed`，不维护副本）：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSteps
+			:index="linkStep"
+			:list="linkStepList"
+		/>
+		<div style="margin-top: 8px">
+			<el-button
+				:disabled="linkStep === 1"
+				@click="prevLinkStep"
+			>
+				上一步
+			</el-button>
+			<el-button
+				type="primary"
+				:disabled="linkStep === linkStepList.length"
+				@click="nextLinkStep"
+			>
+				下一步
+			</el-button>
+		</div>
+		<div class="demo-tip">index = {{ linkStep }}；按钮只修改页面上的同一个响应式变量，步骤条即时联动。</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -91,6 +141,24 @@ const prev = () => (step.value = Math.max(step.value - 1, 1))
 ### 3. 动态步骤列表与越界兜底
 
 `list` 由后端流程定义驱动时，长度可能变化；`index` 越界会被钳制到 `[0, list.length]`，不会出现「全部灰掉却没有当前步骤」的异常态：
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseSteps
+			:index="flowStepIndex"
+			:list="flowStepList"
+		/>
+		<div style="margin-top: 8px">
+			<el-button @click="loadMockFlow">模拟后端返回 4 步流程</el-button>
+			<el-button @click="setFlowIndex(9)">index 设为 9（越界）</el-button>
+			<el-button @click="setFlowIndex(0)">index 设为 0（未开始）</el-button>
+		</div>
+		<div class="demo-tip">
+			list 长度：{{ flowStepList.length }}；index = {{ flowStepIndex }}；组件实际高亮到第
+			{{ flowEffectiveStep }} 步
+		</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -174,7 +242,7 @@ async function loadFlow() {
 - [BaseDialog](./BaseDialog.md)：弹窗内的分步流程。
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const step = ref(2)
 const stepList = [
@@ -182,4 +250,61 @@ const stepList = [
 	{ title: '确认信息', desc: '核对无误后提交' },
 	{ title: '提交', desc: '等待审批' }
 ]
+
+/** 带描述的两行步骤演示 */
+const descStep = ref(1)
+const descStepList = [
+	{ title: '填写信息', desc: '录入基本信息' },
+	{ title: '确认信息', desc: '核对无误后提交' },
+	{ title: '提交', desc: '等待审批' }
+]
+const descStepTip = computed(() => {
+	const current = descStepList[descStep.value - 1]
+	return current
+		? `index = ${descStep.value}：${current.title}（${current.desc}）`
+		: `index = ${descStep.value}：越界（无对应步骤）`
+})
+
+/** 与页面状态联动演示 */
+const linkStep = ref(1)
+const linkStepList = [{ title: '填写信息' }, { title: '确认信息' }, { title: '提交' }]
+
+function prevLinkStep(): void {
+	linkStep.value = Math.max(linkStep.value - 1, 1)
+}
+
+function nextLinkStep(): void {
+	linkStep.value = Math.min(linkStep.value + 1, linkStepList.length)
+}
+
+/** 动态步骤列表与越界兜底演示 */
+const flowStepList = ref<{ title: string; desc?: string }[]>([
+	{ title: '发起申请', desc: '员工提交' },
+	{ title: '部门审批', desc: '直属主管审批' },
+	{ title: '归档', desc: '自动归档' }
+])
+const flowStepIndex = ref(2)
+const flowEffectiveStep = computed(() =>
+	Math.min(Math.max(flowStepIndex.value, 0), flowStepList.value.length)
+)
+const flowMockNodes: Array<{
+	nodeName: string
+	nodeDesc: string
+	finished?: boolean
+	current?: boolean
+}> = [
+	{ nodeName: '发起申请', nodeDesc: '员工提交', finished: true },
+	{ nodeName: '部门审批', nodeDesc: '直属主管审批', finished: true },
+	{ nodeName: '人事复核', nodeDesc: 'HR 复核材料', current: true },
+	{ nodeName: '归档', nodeDesc: '自动归档' }
+]
+
+function loadMockFlow(): void {
+	flowStepList.value = flowMockNodes.map((node) => ({ title: node.nodeName, desc: node.nodeDesc }))
+	flowStepIndex.value = flowMockNodes.filter((node) => node.finished || node.current).length
+}
+
+function setFlowIndex(value: number): void {
+	flowStepIndex.value = value
+}
 </script>

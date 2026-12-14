@@ -69,6 +69,26 @@ async function handleSearch(data?: Record<string, unknown>): Promise<void> {
 
 ### 折叠 + 查询前校验
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTableSearch
+			ref="validateSearchRef"
+			v-model="validateSearchData"
+			:schema="validateSearchSchema"
+			:rules="validateSearchRules"
+			show-limit
+			:limit="2"
+			@search="handleValidateSearch"
+			@reset="handleValidateReset"
+		>
+			<template #default>
+				<el-button @click="resetSearchToDefault">重置为默认条件</el-button>
+			</template>
+		</BaseTableSearch>
+		<div class="demo-tip">{{ validateSearchTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -118,6 +138,37 @@ function resetToDefault(): void {
 
 ### 自定义查询项与额外按钮
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTableSearch
+			v-model="slotSearchData"
+			:schema="slotSearchSchema"
+			@search="handleSlotSearch"
+			@reset="handleSlotReset"
+		>
+			<template #staffCode="{ modelValue }">
+				<BaseSearch
+					v-model="slotSearchData.staffCode"
+					:api="mockSearchApi"
+					search-key="keyword"
+					placeholder="输入工号或姓名"
+				/>
+				<span class="demo-tip">当前值：{{ modelValue || '（空）' }}</span>
+			</template>
+			<template #default>
+				<el-button
+					type="primary"
+					plain
+					@click="handleSlotExport"
+				>
+					导出
+				</el-button>
+			</template>
+		</BaseTableSearch>
+		<div class="demo-tip">{{ slotSearchTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -159,6 +210,28 @@ function handleExport(): void {
 ```
 
 ### 非行内栅格布局
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseTableSearch
+			v-model="gridSearchData"
+			:schema="gridSearchSchema"
+			:inline="gridInline"
+			label-width="90px"
+			size="default"
+			@search="handleGridSearch"
+			@reset="handleGridReset"
+		/>
+		<div style="margin-top: 8px">
+			<el-switch
+				v-model="gridInline"
+				active-text="行内布局"
+				inactive-text="非行内栅格布局"
+			/>
+		</div>
+		<div class="demo-tip">当前为{{ gridInline ? '行内' : '非行内栅格' }}布局；{{ gridSearchTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <template>
@@ -284,6 +357,8 @@ function handleExport(): void {
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { FormRules } from 'element-plus'
+import { mockSearchApi } from '../.vitepress/theme/mock'
 
 const searchData = ref<Record<string, unknown>>({ staffCode: 'E001', status: 1 })
 const searchTip = ref('尚未查询')
@@ -310,5 +385,71 @@ const searchSchema = [
 
 function handleSearch(data: Record<string, unknown> | undefined): void {
 	searchTip.value = JSON.stringify(data ?? {})
+}
+
+/** 折叠 + 查询前校验演示 */
+const validateSearchRef = ref()
+const validateSearchData = ref<Record<string, unknown>>({ staffCode: 'E001' })
+const validateSearchRules: FormRules = {
+	staffCode: [{ required: true, message: '请输入工号', trigger: 'blur' }]
+}
+const validateSearchSchema = [
+	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' } },
+	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } },
+	{ component: 'Input', formItemProp: { prop: 'deptName', label: '部门' } },
+	{ component: 'Input', formItemProp: { prop: 'remark', label: '备注' } }
+]
+const validateSearchTip = ref('尚未查询；清空工号后点击「查询」可看到校验拦截与自动展开')
+
+function handleValidateSearch(data?: Record<string, unknown>): void {
+	validateSearchTip.value = `search 载荷：${JSON.stringify(data || {})}`
+}
+
+function handleValidateReset(data: Record<string, unknown>): void {
+	validateSearchTip.value = `reset 载荷：${JSON.stringify(data)}`
+}
+
+/** 通过 ref 重置并附加默认查询参数（obj 只合并到抛出数据，不写入表单） */
+function resetSearchToDefault(): void {
+	validateSearchRef.value?.handleReset({ status: 1 })
+}
+
+/** 自定义查询项与额外按钮演示 */
+const slotSearchData = ref<Record<string, unknown>>({ staffCode: '' })
+const slotSearchSchema = [
+	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' }, slot: true },
+	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } }
+]
+const slotSearchTip = ref('输入关键字远程搜索员工并选择；点击「导出」查看当前条件')
+
+function handleSlotSearch(data?: Record<string, unknown>): void {
+	slotSearchTip.value = `search 载荷：${JSON.stringify(data || {})}`
+}
+
+function handleSlotReset(data: Record<string, unknown>): void {
+	slotSearchTip.value = `reset 载荷：${JSON.stringify(data)}`
+}
+
+function handleSlotExport(): void {
+	slotSearchTip.value = `导出条件：${JSON.stringify(slotSearchData.value)}`
+}
+
+/** 非行内栅格布局演示 */
+const gridInline = ref(false)
+const gridSearchData = ref<Record<string, unknown>>({})
+const gridSearchSchema = [
+	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' } },
+	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } },
+	{ component: 'Input', formItemProp: { prop: 'deptName', label: '部门' } },
+	{ component: 'Input', formItemProp: { prop: 'remark', label: '备注' } }
+]
+const gridSearchTip = ref('点击查询 / 重置查看载荷；切换开关对比两种布局')
+
+function handleGridSearch(data?: Record<string, unknown>): void {
+	gridSearchTip.value = `search 载荷：${JSON.stringify(data || {})}`
+}
+
+function handleGridReset(data: Record<string, unknown>): void {
+	gridSearchTip.value = `reset 载荷：${JSON.stringify(data)}`
 }
 </script>

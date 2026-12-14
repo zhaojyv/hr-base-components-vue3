@@ -56,6 +56,30 @@ function handleSuccess(): void {
 
 `extra` 插槽渲染在文件选择上方；把业务参数同时放进 `data`（随 FormData 提交）与 `templateParams`（模板下载接口参数）。
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseBatchImport
+			:import-api="batchExtraImportApi"
+			:template-api="batchExtraTemplateApi"
+			:data="{ importType: batchImportType }"
+			:template-params="{ importType: batchImportType }"
+			@success="handleBatchExtraSuccess"
+			@error="handleBatchExtraError"
+		>
+			<template #extra>
+				<BaseSelect
+					v-model="batchImportType"
+					:options="batchTypeOptions"
+					placeholder="请选择导入类型"
+				/>
+			</template>
+		</BaseBatchImport>
+		<div class="demo-tip">
+			当前导入类型：{{ batchImportType }}；{{ batchExtraTip }}；{{ batchTemplateTip }}
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -86,6 +110,35 @@ const typeOptions = [
 
 模板按钮的显示条件是 `showTemplate` 为 `true` 且 `templateApi` 存在。文件名优先级：`templateName` > 响应头 `Content-Disposition` > 默认 `批量导入模板.xlsx`。
 
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<BaseBatchImport
+				text="导入考勤"
+				:import-api="mockImportApi"
+				:template-api="batchNamedTemplateApi"
+				:template-params="{ importType: 2 }"
+				:template-name="batchUseExplicitName ? '考勤导入模板-2026.xlsx' : ''"
+				template-text="下载导入模板"
+			/>
+			<BaseBatchImport
+				text="导入排班（不显示模板按钮）"
+				:import-api="mockImportApi"
+				:template-api="batchNamedTemplateApi"
+				:show-template="false"
+			/>
+		</div>
+		<div style="margin-top: 8px">
+			<el-button @click="batchUseExplicitName = !batchUseExplicitName">
+				切换 template-name（当前{{ batchUseExplicitName ? '显式指定' : '留空走响应头' }}）
+			</el-button>
+		</div>
+		<div class="demo-tip">
+			下载文件名优先级：templateName > 响应头 Content-Disposition > 默认「批量导入模板.xlsx」；响应头演示文件名为「考勤导入模板-响应头.xlsx」。
+		</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <BaseBatchImport
 	text="导入考勤"
@@ -102,6 +155,27 @@ const typeOptions = [
 ### 部分成功：读取明细并提示失败条数
 
 `success` 在业务成功时立即抛出（此时导入结果弹框可能还没打开），可读取 `res.data` 做额外处理；失败条数大于 0 或返回了 `detailList` 时组件会弹出明细框。
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseBatchImport
+			text="批量导入"
+			:import-api="batchPartialImportApi"
+			:template-api="mockTemplateApi"
+			@success="handleBatchPartialSuccess"
+		/>
+		<div style="margin-top: 8px">
+			<el-radio-group
+				v-model="batchPartialMode"
+				size="small"
+			>
+				<el-radio-button value="partial">部分成功（2 条失败）</el-radio-button>
+				<el-radio-button value="all">全部成功</el-radio-button>
+			</el-radio-group>
+		</div>
+		<div class="demo-tip">{{ batchPartialTip }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -282,5 +356,98 @@ interface TemplateFileResponse {
 - [BaseSelect](./BaseSelect.md)：可在 `extra` 插槽中作为导入类型选择器。
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { mockImportApi, mockTemplateApi } from '../.vitepress/theme/mock'
+
+/** 进阶演示通用延迟 */
+function batchDelay(ms = 300): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** 进阶 1：extra 插槽 + data 额外字段演示 */
+const batchImportType = ref(1)
+const batchTypeOptions = [
+	{ label: '考勤导入', value: 1 },
+	{ label: '排班导入', value: 2 }
+]
+const batchExtraTip = ref('（尚未导入）')
+const batchTemplateTip = ref('尚未下载模板')
+const batchSubmittedType = ref('')
+
+async function batchExtraImportApi(formData: FormData): Promise<unknown> {
+	batchSubmittedType.value = String(formData.get('importType') ?? '')
+	await batchDelay(400)
+	return {
+		status: 0,
+		message: 'success',
+		data: {
+			totalCount: 6,
+			successCount: 5,
+			failCount: 1,
+			detailList: [
+				{ rowNum: 2, importContent: 'E1002 王五', success: true, failReason: '' },
+				{ rowNum: 4, importContent: 'E1004 赵六', success: false, failReason: '工号不存在' }
+			]
+		}
+	}
+}
+
+function handleBatchExtraSuccess(res: { data?: { failCount?: number } | null } | undefined): void {
+	const failCount = Number(res?.data?.failCount || 0)
+	batchExtraTip.value = `导入完成：data.importType=${batchSubmittedType.value}，failCount=${failCount}`
+}
+
+function handleBatchExtraError(err: unknown): void {
+	batchExtraTip.value = `导入失败：${JSON.stringify(err)}`
+}
+
+async function batchExtraTemplateApi(params: Record<string, unknown>): Promise<unknown> {
+	batchTemplateTip.value = `模板接口收到 templateParams：${JSON.stringify(params)}`
+	await batchDelay(200)
+	return new Blob(['demo template'], { type: 'application/vnd.ms-excel' })
+}
+
+/** 进阶 2：自定义模板文件名演示 */
+const batchUseExplicitName = ref(true)
+const batchHeaderFilename = `attachment; filename*=UTF-8''${encodeURIComponent('考勤导入模板-响应头.xlsx')}`
+
+async function batchNamedTemplateApi(): Promise<unknown> {
+	await batchDelay(200)
+	return {
+		data: new Blob(['demo template'], { type: 'application/vnd.ms-excel' }),
+		headers: { 'content-disposition': batchHeaderFilename }
+	}
+}
+
+/** 进阶 3：部分成功读取明细演示 */
+const batchPartialMode = ref('partial')
+const batchPartialTip = ref('（尚未导入）')
+
+async function batchPartialImportApi(): Promise<unknown> {
+	await batchDelay(400)
+	if (batchPartialMode.value === 'all') {
+		return { status: 0, message: 'success', data: { totalCount: 8, successCount: 8, failCount: 0 } }
+	}
+	return {
+		status: 0,
+		message: 'success',
+		data: {
+			totalCount: 8,
+			successCount: 6,
+			failCount: 2,
+			detailList: [
+				{ rowNum: 2, importContent: 'E1002 王五', success: true, failReason: '' },
+				{ rowNum: 5, importContent: 'E1005 钱七', success: false, failReason: '日期格式错误' }
+			]
+		}
+	}
+}
+
+function handleBatchPartialSuccess(res: { data?: { failCount?: number } | null } | undefined): void {
+	const failCount = Number(res?.data?.failCount || 0)
+	batchPartialTip.value =
+		failCount > 0
+			? `success 已触发：failCount=${failCount}，可在此提示并刷新列表；随后弹出结果明细`
+			: 'success 已触发：全部成功且无 detailList，组件只提示「操作成功」'
+}
 </script>

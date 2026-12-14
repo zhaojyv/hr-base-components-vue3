@@ -40,6 +40,22 @@ const employees = ref<Array<{ staffCode: string; staffName: string }>>([])
 
 ### 提交时取编码，回显时回填对象
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseQueryEmployeeMultiple v-model="empHistoryList" />
+		<div style="margin-top: 8px">
+			<el-button @click="fillEmpHistory">模拟编辑回显（对象数组）</el-button>
+			<el-button
+				type="primary"
+				@click="submitEmpPayload"
+			>
+				提交（取 staffCodes）
+			</el-button>
+		</div>
+		<div class="demo-tip">staffList：{{ empHistoryText }}；{{ empHistoryTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
@@ -68,6 +84,16 @@ async function submit(): Promise<void> {
 
 ### 组件级适配器注入
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseQueryEmployeeMultiple
+			v-model="empAdapterList"
+			:adapter="empComponentAdapter"
+		/>
+		<div class="demo-tip">组件级适配器结果：{{ empAdapterText }}（全局 mock 可搜「张 / 李 / 王」，本适配器返回 X 系列员工）</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -88,6 +114,16 @@ const employeeAdapters: Partial<BaseAdapters> = {
 ```
 
 ### 与组织筛选联动：切换部门后清空已选
+
+<ClientOnly>
+	<div class="demo-block">
+		<div style="display: flex; flex-direction: column; gap: 8px">
+			<BaseOrgTree @tree-submit="handleEmpOrgSubmit" />
+			<BaseQueryEmployeeMultiple v-model="empOrgList" />
+		</div>
+		<div class="demo-tip">当前部门：{{ empOrgNames || '全部' }}；已选员工：{{ empOrgText }}；{{ empOrgStatus }}</div>
+	</div>
+</ClientOnly>
 
 ```vue
 <script setup lang="ts">
@@ -167,7 +203,7 @@ app.use(BaseComponentsVue3, {
 ## 行为与状态
 
 - **远程搜索**：内部 `el-select` 固定 `filterable` + `remote` + `reserve-keyword: false`，输入触发 `remote-method` 后进入 **300ms 防抖**。
-- **空关键字**：`handleSearch` 在关键字为空时直接 `return`——不请求，也**不清空已有选项**、不递增序号（在途请求的响应仍会写入选项）；与模糊查询两个组件的处理不同。
+- **空关键字**：`handleSearch` 在关键字为空时**作废在途请求、清空选项并复位 loading**，避免慢响应回来回填已清空的下拉；已选值与缓存保留，标签继续通过缓存合并展示。
 - **并发保护**：每次请求带自增序号，只接受最新一次响应；过期响应的成功 / 失败 / `finally` 全部丢弃。
 - **选中回传**：从选中值数组逐个走缓存反查，过滤掉查不到的项后抛出 `change` 与 `update:modelValue`（对象数组）。
 - **v-model 回显**：监听 `modelValue`（`deep` + `immediate`）。非空数组在 `nextTick` 中重建选中值（缓存未命中则按 `姓名-工号` 补齐并写入缓存）；空数组 / 非数组会同时清空选中值、**选项列表与缓存**。
@@ -179,7 +215,7 @@ app.use(BaseComponentsVue3, {
 
 | 问题 | 结论 |
 | --- | --- |
-| 清空搜索关键字后下拉为什么还有上次结果？ | 空关键字直接返回：不请求、不清空已有结果，也不丢弃在途响应；下次输入时列表才会被替换 |
+| 清空搜索关键字后下拉为什么变空了？ | 空关键字会作废在途请求并清空当前选项，避免旧响应回填；已选员工与标签不受影响 |
 | 员工姓名里带 `-` 会错位吗？ | 不会。选中与回显都通过缓存按「姓名-工号」整串反查，不拆分字符串 |
 | 提交时想要工号数组怎么办？ | 自行 `employees.map((item) => item.staffCode)`；组件只回传对象数组 |
 | 能改成单选吗？ | 不能，组件固定多选（`multiple` 硬编码为 `true`） |
@@ -201,4 +237,72 @@ import { computed, ref } from 'vue'
 const employees = ref<Array<{ staffCode: string; staffName: string }>>([])
 
 const selectedText = computed(() => employees.value.map((item) => item.staffName).join('、') || '未选择')
+
+/** 提交取编码、回显回填对象演示 */
+const empHistoryList = ref<Array<{ staffCode: string; staffName: string }>>([])
+const empHistoryTip = ref('（未操作）')
+const empHistoryText = computed(() =>
+	empHistoryList.value.length ? JSON.stringify(empHistoryList.value) : '[]'
+)
+
+function fillEmpHistory(): void {
+	// 历史数据直接回填对象数组：缓存未命中时组件按「姓名-工号」自动补齐展示
+	empHistoryList.value = [
+		{ staffCode: 'E101', staffName: '赵六' },
+		{ staffCode: 'E102', staffName: '钱七' }
+	]
+	empHistoryTip.value = '已回填历史数据（对象数组）'
+}
+
+function submitEmpPayload(): void {
+	const staffCodes = empHistoryList.value.map((item) => item.staffCode)
+	empHistoryTip.value = `提交 staffList 与 staffCodes：${JSON.stringify(staffCodes)}`
+}
+
+/** 组件级适配器演示：返回与全局 mock 不同的员工数据 */
+const adapterEmployees = [
+	{ staffCode: 'X001', staffName: '钱七' },
+	{ staffCode: 'X002', staffName: '孙八' },
+	{ staffCode: 'X003', staffName: '周九' }
+]
+const empComponentAdapter = {
+	queryUser: (params: Record<string, unknown>) =>
+		new Promise((resolve) => {
+			setTimeout(() => {
+				const keyword = String(params.keyword || '')
+				resolve({
+					data: adapterEmployees.filter(
+						(item) =>
+							!keyword || item.staffName.includes(keyword) || item.staffCode.includes(keyword)
+					)
+				})
+			}, 200)
+		})
+}
+const empAdapterList = ref<Array<{ staffCode: string; staffName: string }>>([])
+const empAdapterText = computed(() =>
+	empAdapterList.value.length
+		? empAdapterList.value.map((item) => `${item.staffName}（${item.staffCode}）`).join('、')
+		: '（未选择）'
+)
+
+/** 与组织筛选联动演示：切换部门后清空已选员工 */
+const empOrgList = ref<Array<{ staffCode: string; staffName: string }>>([])
+const empOrgNames = ref('')
+const empOrgStatus = ref('（切换部门后自动清空已选）')
+const empOrgText = computed(() =>
+	empOrgList.value.length
+		? empOrgList.value.map((item) => `${item.staffName}（${item.staffCode}）`).join('、')
+		: '（无）'
+)
+
+function handleEmpOrgSubmit(payload: { codes: string[]; names: string }): void {
+	const clearedCount = empOrgList.value.length
+	empOrgNames.value = payload.names
+	// 部门变了，已选员工可能不在范围内：置空会同时清空组件选项与缓存
+	empOrgList.value = []
+	empOrgStatus.value = payload.codes.length
+		? `已切换部门，${clearedCount ? `清空 ${clearedCount} 名已选员工` : '当前无已选员工'}`
+		: `已清空部门筛选，${clearedCount ? `清空 ${clearedCount} 名已选员工` : '当前无已选员工'}`
+}
 </script>

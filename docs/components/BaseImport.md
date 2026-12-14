@@ -42,6 +42,17 @@ function handleImport(file: File | ''): void {
 
 ### 配合上传接口（FormData）
 
+<ClientOnly>
+	<div class="demo-block">
+		<BaseImport
+			text="导入考勤"
+			accept=".xlsx,.xls"
+			@change="handleFormDataImport"
+		/>
+		<div class="demo-tip">{{ formDataImportTip }}</div>
+	</div>
+</ClientOnly>
+
 ```vue
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
@@ -63,6 +74,24 @@ async function handleImport(file: File | ''): Promise<void> {
 ```
 
 ### 手动控制 loading / disabled
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseImport
+			text="导入（模拟上传）"
+			:loading="importUploading"
+			:disabled="importUploading || importManualDisabled"
+			accept=".xlsx,.xls"
+			@change="handleLoadingImport"
+		/>
+		<div style="margin-top: 8px">
+			<el-switch v-model="importManualDisabled" active-text="手动禁用" />
+		</div>
+		<div class="demo-tip">
+			按钮状态：{{ importUploading ? '上传中（loading + disabled）' : importManualDisabled ? '已手动禁用' : '可点击' }}；最近文件：{{ importLatestFile }}
+		</div>
+	</div>
+</ClientOnly>
 
 组件不内置请求状态；`loading`、`disabled`、`size` 等未声明的属性会经 `$attrs` 透传给内部 `el-button`。
 
@@ -92,6 +121,26 @@ async function handleImport(file: File | ''): Promise<void> {
 ```
 
 ### 一个页面多个导入实例
+
+<ClientOnly>
+	<div class="demo-block">
+		<div
+			v-for="item in importRows"
+			:key="item.id"
+			class="demo-row"
+			style="margin-bottom: 8px"
+		>
+			<span style="min-width: 48px">{{ item.name }}</span>
+			<BaseImport
+				size="small"
+				:text="'导入 ' + item.name"
+				accept=".xlsx,.xls"
+				@change="(file) => handleRowImport(item, file)"
+			/>
+		</div>
+		<div class="demo-tip">最近一次行内导入：{{ rowImportTip }}</div>
+	</div>
+</ClientOnly>
 
 每个实例在挂载时自行创建并持有一个隐藏 `input`，卸载时移除，互不覆盖，适合表格行内导入：
 
@@ -207,5 +256,53 @@ const fileName = ref('')
 
 function handleChange(file: File | ''): void {
 	fileName.value = file ? file.name : ''
+}
+
+/** 配合上传接口（FormData）演示：局部 mock 上传 */
+const formDataImportTip = ref('未选择文件（选择 .xlsx / .xls 后会走局部 mock 上传）')
+let formDataImportSeq = 0
+
+function handleFormDataImport(file: File | ''): void {
+	if (!file) {
+		formDataImportTip.value = '未通过扩展名校验，change 回传空串'
+		return
+	}
+	const seq = ++formDataImportSeq
+	const formData = new FormData()
+	formData.append('file', file)
+	formData.append('importType', '1')
+	formDataImportTip.value = `已选中 ${file.name}（${(file.size / 1024).toFixed(1)} KB），组装 FormData 并模拟上传…`
+	setTimeout(() => {
+		if (seq !== formDataImportSeq) return
+		formDataImportTip.value = `模拟上传成功：FormData 字段 ${Array.from(formData.keys()).join(' / ')}，文件名 ${file.name}`
+	}, 600)
+}
+
+/** 手动控制 loading / disabled 演示 */
+const importUploading = ref(false)
+const importManualDisabled = ref(false)
+const importLatestFile = ref('（无）')
+let importLoadingSeq = 0
+
+function handleLoadingImport(file: File | ''): void {
+	if (!file) return
+	const seq = ++importLoadingSeq
+	importLatestFile.value = file.name
+	importUploading.value = true
+	setTimeout(() => {
+		if (seq !== importLoadingSeq) return
+		importUploading.value = false
+	}, 1200)
+}
+
+/** 多导入实例演示 */
+const importRows = [
+	{ id: 1, name: '考勤' },
+	{ id: 2, name: '排班' }
+]
+const rowImportTip = ref('（无）')
+
+function handleRowImport(item: { id: number; name: string }, file: File | ''): void {
+	rowImportTip.value = `${item.name}（id=${item.id}）→ ${file ? file.name : '未通过校验'}`
 }
 </script>

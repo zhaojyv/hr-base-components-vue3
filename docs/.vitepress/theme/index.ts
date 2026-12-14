@@ -5,6 +5,8 @@ import DefaultTheme from 'vitepress/theme'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
+// Element Plus 暗色变量（html.dark 选择器，与 VitePress 暗色切换的 html.dark 类一致），让在线预览随站点主题切换暗色
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import { routerKey } from 'vue-router'
 // 注册 src/assets/svg 内置图标 sprite（BaseIcon 在线预览）
 import 'virtual:svg-icons-register'

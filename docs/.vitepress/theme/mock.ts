@@ -70,15 +70,18 @@ export const mockAdapters: Partial<BaseAdapters> = {
 				.filter((e) => e.psnname.includes(String((params.keyword as string) || '')))
 				.map((e) => ({ staffCode: e.psncode, staffName: e.psnname }))
 		}),
-	searchUnit: () =>
-		delay({
+	searchUnit: (keyword: string) => {
+		const units = [
+			{ unitPk: 'U001', unitName: '杭州转运中心', unitCode: 'HZ', region: '华东' },
+			{ unitPk: 'U002', unitName: '上海转运中心', unitCode: 'SH', region: '华东' },
+			{ unitPk: 'U003', unitName: '北京转运中心', unitCode: 'BJ', region: '华北' }
+		]
+		const text = String(keyword || '').trim()
+		return delay({
 			status: 0,
-			data: [
-				{ unitPk: 'U001', unitName: '杭州转运中心' },
-				{ unitPk: 'U002', unitName: '上海转运中心' },
-				{ unitPk: 'U003', unitName: '北京转运中心' }
-			]
+			data: text ? units.filter((item) => item.unitName.includes(text)) : units
 		})
+	}
 }
 
 /** 表格模拟接口（BaseTable 默认 dataPath=resultData / totalPath=total） */
