@@ -145,9 +145,10 @@ watch(
 		const codes = Array.isArray(val) ? [...val] : []
 		selectedCodes.value = codes
 		if (!codes.length) {
-			// 父级重置为空：同步清空名称回显与勾选态，避免输入框残留上一次的文案
+			// 父级重置为空：同步清空名称回显；勾选态仅在弹窗打开时同步（关闭时下次打开 loadTreeData 会按空选中重建），
+			// 避免大树上 setCheckedKeys 遍历全部节点阻塞主线程
 			selectedNames.value = ''
-			treeRef.value && treeRef.value.setCheckedKeys([])
+			if (dialogVisible.value) treeRef.value && treeRef.value.setCheckedKeys([])
 			return
 		}
 		// 非空：树已加载时立即回填名称与勾选态；未加载时由 loadTreeData 完成后补
@@ -159,7 +160,8 @@ watch(
 /** 按当前已选编码回填名称文案与树勾选态（树未加载/节点不在树中时保持原状，加载完成后再补） */
 function syncSelectionFromTree(): void {
 	if (!treeData.value.length) return
-	treeRef.value && treeRef.value.setCheckedKeys(selectedCodes.value)
+	// 树勾选同步仅在弹窗打开时执行：关闭时下次打开 loadTreeData 会按 selectedCodes 回填，避免大树上无谓的全量遍历
+	if (dialogVisible.value) treeRef.value && treeRef.value.setCheckedKeys(selectedCodes.value)
 	const names = collectNamesByCodes(treeData.value, selectedCodes.value)
 	if (names) selectedNames.value = names
 }
@@ -314,11 +316,15 @@ function handleInputClear(): void {
 
 /** 清空已选组织（供父组件重置时调用） */
 function clearTree(): void {
+	const dialogOpen = dialogVisible.value
 	selectedCodes.value = []
 	selectedNames.value = ''
 	filterText.value = ''
 	dialogVisible.value = false
 	loadedInSession.value = false
+	// 弹窗关闭时（输入框清除/页面重置）不同步树勾选：setCheckedKeys 在组织节点多时会遍历全部节点阻塞主线程，
+	// 表现为点击清除图标后数百毫秒才看到输入框清空；下次打开时 loadTreeData 会整体替换树数据并按空 selectedCodes 回填勾选
+	if (!dialogOpen) return
 	treeRef.value && treeRef.value.setCheckedKeys([])
 }
 

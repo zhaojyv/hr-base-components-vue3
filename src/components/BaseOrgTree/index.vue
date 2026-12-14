@@ -47,7 +47,6 @@
 				<!-- 树形结构 -->
 				<div class="tree-wrapper">
 					<el-tree
-						v-if="treeShow"
 						ref="treeRef"
 						v-loading="loading"
 						:data="treeData"
@@ -161,7 +160,6 @@ const checkedKeys = ref<Array<string | number>>([])
 const filterText = ref('')
 const selectedNames = ref('')
 const selectedCodes = ref<string[]>([])
-const treeShow = ref(true)
 const treeRef = ref<TreeInstance>()
 /** 加载序号：快速关闭重开时只接受最新一次请求的响应，避免旧响应覆盖新树 */
 let loadSeq = 0
@@ -249,18 +247,16 @@ function filterNode(value: string, data: OrgTreeNode): boolean {
 }
 
 /** 清空已选项并重建树（default-checked-keys 仅在挂载时生效） */
+/** 清空已选与过滤词 */
 function clearTree(): void {
 	checkedKeys.value = []
 	selectedCodes.value = []
 	selectedNames.value = ''
 	filterText.value = ''
+	// 弹窗关闭时（输入框清除）不同步树勾选：setCheckedKeys 在真实权限树（数千节点）上遍历全部节点会阻塞主线程，
+	// 表现为点击清除图标后数百毫秒才看到输入框清空；下次打开时 loadTreeData 整体替换数据并按空 checkedKeys 回填勾选
+	if (!dialogVisible.value) return
 	treeRef.value && treeRef.value.setCheckedKeys([])
-
-	// default-checked-keys 仅在首次挂载时生效，需销毁重建以重置勾选状态
-	treeShow.value = false
-	nextTick(() => {
-		treeShow.value = true
-	})
 }
 
 /**
