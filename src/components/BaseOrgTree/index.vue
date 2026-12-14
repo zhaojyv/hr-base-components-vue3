@@ -55,6 +55,7 @@
 						:default-expanded-keys="expandedKeys"
 						:default-checked-keys="checkedKeys"
 						:filter-node-method="filterNode"
+						:check-strictly="checkStrictly"
 						show-checkbox
 						node-key="orgCode"
 						@check="handleCheckChange"
@@ -75,7 +76,7 @@
 					<el-button @click="handleClose">取 消</el-button>
 					<el-button
 						type="primary"
-						:disabled="loading"
+						:disabled="loading || loadFailed"
 						@click="handleSubmit"
 					>
 						确 定
@@ -87,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type PropType } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type PropType } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getAdapter, resolveAdapters } from '../../config'
@@ -126,6 +127,15 @@ const props = defineProps({
 		type: String,
 		default: ''
 	},
+	/**
+	 * 父子节点是否不关联（透传 el-tree check-strictly）：
+	 * 回显只含父级编码时，默认级联会把全部子节点勾选，提交范围被放大；
+	 * 需要「回显什么就提交什么」的场景传 true
+	 */
+	checkStrictly: {
+		type: Boolean,
+		default: false
+	},
 	// 组件级适配器（优先于全局配置）
 	adapter: {
 		type: Object as PropType<Partial<BaseAdapters>>,
@@ -153,6 +163,21 @@ const selectedNames = ref('')
 const selectedCodes = ref<string[]>([])
 const treeShow = ref(true)
 const treeRef = ref<TreeInstance>()
+/** 加载序号：快速关闭重开时只接受最新一次请求的响应，避免旧响应覆盖新树 */
+let loadSeq = 0
+/** 组织树是否加载失败：失败后禁用「确定」，避免提交空树清空父级已选范围 */
+const loadFailed = ref(false)
+
+/** 聚焦打开弹窗的延迟任务句柄 */
+let focusOpenTimer: ReturnType<typeof setTimeout> | null = null
+/** 同一次点击内发生了 clear：抑制本次聚焦打开弹窗（点清除图标会先聚焦触发 showTree，随后 clear 又关闭弹窗，导致弹窗闪烁） */
+let clearedInCurrentGesture = false
+
+onBeforeUnmount(() => {
+	// 卸载后使在途请求失效，响应回来不再写状态、不弹提示
+	loadSeq++
+	if (focusOpenTimer) clearTimeout(focusOpenTimer)
+})
 
 watch(filterText, (val) => {
 	treeRef.value && treeRef.value.filter(val)
@@ -244,6 +269,11 @@ function clearTree(): void {
  * 触发treeSubmit事件
  */
 function handleInputClear(): void {
+	clearedInCurrentGesture = true
+	// 防御：clear 若非紧随聚焦（程序化触发等），下一宏任务复位，避免误伤后续正常聚焦
+	setTimeout(() => {
+		clearedInCurrentGesture = false
+	}, 0)
 	clearTree()
 	emit('treeSubmit', {
 		codes: [],
@@ -262,7 +292,9 @@ function isValidTreeData(res?: { data?: Array<{ orgCode?: string; childList?: Or
 
 /** 加载组织树：首选权限树；首选缺失或无效时回退所属单位树 */
 async function loadTreeData(): Promise<void> {
+	const seq = ++loadSeq
 	loading.value = true
+	loadFailed.value = false
 	try {
 		let data: OrgTreeNode[] = []
 		const getUserOrgTree = getAdapter(adapters.value, 'getUserOrgTree', 'BaseOrgTree')
@@ -270,6 +302,8 @@ async function loadTreeData(): Promise<void> {
 			? ((await getUserOrgTree(props.systemCode ? { systemCode: props.systemCode } : undefined)) as
 					{ data?: Array<{ orgCode?: string; childList?: OrgTreeNode[] }> } | undefined)
 			: undefined
+		// 快速关闭重开 / 卸载：旧响应直接丢弃，不再继续降级请求与写状态
+		if (seq !== loadSeq) return
 		const firstNode = res?.data?.[0] as OrgTreeNode | undefined
 
 		if (isValidTreeData(res) && firstNode) {
@@ -278,12 +312,14 @@ async function loadTreeData(): Promise<void> {
 			const belongOrgTree = getAdapter(adapters.value, 'belongOrgTree', 'BaseOrgTree')
 			if (belongOrgTree) {
 				const fallbackRes = (await belongOrgTree()) as { message?: string; data?: OrgTreeNode } | undefined
+				if (seq !== loadSeq) return
 				if (fallbackRes && fallbackRes.message === 'success' && fallbackRes.data) {
 					data = [fallbackRes.data]
 				}
 			}
-			// 首选缺失/无效且降级接口缺失或返回失败：明确提示并保留空树
+			// 首选缺失/无效且降级接口缺失或返回失败：明确提示、清空旧树并禁用确定
 			if (!data.length) {
+				loadFailed.value = true
 				ElMessage.warning('获取组织架构数据失败')
 			}
 		}
@@ -291,13 +327,17 @@ async function loadTreeData(): Promise<void> {
 		treeData.value = data
 
 		nextTick(() => {
+			if (seq !== loadSeq) return
 			treeRef.value && treeRef.value.setCheckedKeys(checkedKeys.value)
 		})
 	} catch (error) {
+		if (seq !== loadSeq) return
+		loadFailed.value = true
+		treeData.value = []
 		console.error('加载树形数据失败:', error)
 		ElMessage.error('加载组织架构数据失败')
 	} finally {
-		loading.value = false
+		if (seq === loadSeq) loading.value = false
 	}
 }
 
@@ -306,7 +346,7 @@ async function loadTreeData(): Promise<void> {
  * @returns 勾选的组织数据
  */
 function getSelectedNodes(): OrgTreeNode[] {
-	return collectSelectedNodes(treeRef.value)
+	return collectSelectedNodes(treeRef.value, props.checkStrictly)
 }
 
 /** 确认选择：汇总编码/名称并通知父组件 */
@@ -325,10 +365,19 @@ function handleSubmit(): void {
 function showTree(event: FocusEvent): void {
 	const target = event.target as HTMLElement | null
 	target && target.blur()
-	open({
-		orgCodeList: selectedCodes.value,
-		orgNameList: selectedNames.value
-	})
+	// 延后到宏任务再打开：若本次点击紧接着触发 clear（点清除图标），则不再弹窗
+	if (focusOpenTimer) clearTimeout(focusOpenTimer)
+	focusOpenTimer = setTimeout(() => {
+		focusOpenTimer = null
+		if (clearedInCurrentGesture) {
+			clearedInCurrentGesture = false
+			return
+		}
+		open({
+			orgCodeList: selectedCodes.value,
+			orgNameList: selectedNames.value
+		})
+	}, 0)
 }
 
 // 内部方法，非稳定 API：对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用 clearTree，部分场景用 open/setValue）

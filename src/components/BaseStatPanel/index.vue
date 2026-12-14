@@ -20,6 +20,7 @@
 			:value="0"
 			:formatter="getStatFormatter(index)"
 			:value-style="s.valueStyle"
+			:style="{ textAlign }"
 		>
 			<template #title>
 				<span :style="s.titleStyle">{{ s.title }}</span>
@@ -35,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type CSSProperties, type PropType } from 'vue'
+import { computed, onBeforeUnmount, ref, type CSSProperties, type PropType } from 'vue'
 import { ElMessage, ElStatistic } from 'element-plus'
 import { isResSuccess } from '../../utils'
 
@@ -103,6 +104,12 @@ const props = defineProps({
 	items: {
 		type: Array as PropType<StatPanelItem[]>,
 		default: () => []
+	},
+	/** 统计文案（标题与数值）水平对齐方式 */
+	textAlign: {
+		type: String as PropType<'left' | 'center' | 'right'>,
+		default: 'center',
+		validator: (value: string) => ['left', 'center', 'right'].includes(value)
 	},
 	/** 统一颜色：同时作为数字与文字颜色的兜底（可被 valueColor / titleColor 及单项配置覆盖） */
 	color: {
@@ -194,11 +201,16 @@ async function refresh(): Promise<void> {
 		} else {
 			ElMessage.error(res.message || '统计数据加载失败')
 		}
-	} catch {
+	} catch (error) {
 		if (requestId !== statsRequestId) return
-		ElMessage.error('统计数据加载失败')
+		ElMessage.error((error as { message?: string })?.message || '统计数据加载失败')
 	}
 }
+
+onBeforeUnmount(() => {
+	// 卸载后使在途统计请求失效，避免响应回来继续改状态/弹提示
+	statsRequestId++
+})
 
 /**
  * formatter 工厂：按统计项下标只创建一次，模板中不再内联新建函数
@@ -220,7 +232,7 @@ defineExpose({ refresh })
 </script>
 
 <style scoped lang="scss">
-/* 统计面板：白底卡片 + 自动换行的统计项栅格，窄屏下按行折行不挤压 */
+/* 统计面板：白底卡片 + 统计项整行均分；窄屏按 120px 基准折行，行内继续均分 */
 .stat-panel {
 	display: flex;
 	flex-wrap: wrap;
@@ -229,5 +241,10 @@ defineExpose({ refresh })
 	padding: 16px;
 	background-color: var(--el-bg-color);
 	border-radius: 4px;
+
+	:deep(.el-statistic) {
+		flex: 1 1 120px;
+		min-width: 0;
+	}
 }
 </style>

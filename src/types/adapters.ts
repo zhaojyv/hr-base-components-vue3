@@ -16,6 +16,11 @@ export interface HasPermissionOptions {
 	type: PermissionMatchType
 	/** 匹配字段 */
 	matchType: PermissionMatchField
+	/**
+	 * 严格系统隔离：传入 systemCode 但权限树没有任何 systemCode 字段时按无权限处理（fail-close）；
+	 * 缺省 false 降级为忽略过滤（兼容存量权限树未分层的宿主）
+	 */
+	strictSystemCode?: boolean
 }
 
 /** 组件库全局适配器集合 */
@@ -42,7 +47,7 @@ export interface BaseAdapters {
 	searchUnit?: (keyword: string) => Promise<{
 		status?: number
 		message?: string
-		data?: Array<{ unitPk: string; unitName: string }>
+		data?: Array<{ unitPk: string; unitName: string; [key: string]: unknown }>
 	}>
 }
 

@@ -135,8 +135,17 @@ function commitDetail(data: unknown, requestSeq: number): void {
 async function fetchByEncryption(requestSeq: number): Promise<void> {
 	const getDecryContent = getAdapter(adapters.value, 'getDecryContent', 'BaseSensitive')
 	if (!getDecryContent) return
-	const res = (await getDecryContent({ content: props.encryption })) as { data?: unknown }
-	commitDetail(res.data, requestSeq)
+	const res = (await getDecryContent({ content: props.encryption })) as {
+		status?: number
+		message?: string
+		data?: unknown
+	}
+	// 返回体带 status 时按统一成功口径校验（兼容仅返回 { data } 的适配器实现）
+	if (res && typeof res.status === 'number' && !isResSuccess(res)) {
+		if (requestSeq === detailRequestSeq) ElMessage.error(res.message || '操作失败')
+		return
+	}
+	commitDetail(res?.data, requestSeq)
 }
 
 /**
@@ -164,7 +173,8 @@ async function fetchByParams(requestSeq: number): Promise<void> {
 	}
 	// 与 utils.isResSuccess 口径一致：status === 0 为成功
 	if (!isResSuccess(res)) {
-		ElMessage.error(res?.message || '操作失败')
+		// 序号校验：切换行后旧失败请求不再弹错，避免错误提示串行
+		if (requestSeq === detailRequestSeq) ElMessage.error(res?.message || '操作失败')
 		return
 	}
 	commitDetail(res.data, requestSeq)

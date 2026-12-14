@@ -15,11 +15,12 @@
 
 		<component
 			v-else
-			:is="info.component ? components[info.component] : Input"
+			:is="resolvedComponent"
 			v-bind="info.componentProp"
 			:disabled="info.disabled || info.componentProp?.disabled"
 			:model-value="currentValue"
 			@update:model-value="handleUpdate"
+			@blur="handleBlur"
 			:style="controlStyle"
 			:clearable="clearableVal"
 			:readonly="readonlyAttr"
@@ -98,6 +99,22 @@ const READONLY_COMPONENTS = new Set([
 /** 控件 key：schema 未配置 component 时默认渲染 el-input */
 const componentKey = computed<string>(() => (props.info?.component as string) || 'Input')
 
+/** 已告警过的未知组件名：同一页面多次渲染同一错误配置不重复刷屏 */
+const warnedComponents = new Set<string>()
+
+/** 实际渲染的控件：未配置用 el-input；配置了但不在白名单时告警一次并回退 el-input，避免静默空白 */
+const resolvedComponent = computed(() => {
+	const key = props.info?.component as string | undefined
+	if (!key) return Input
+	const target = components[key]
+	if (target) return target
+	if (!warnedComponents.has(key)) {
+		warnedComponents.add(key)
+		console.warn(`[BaseForm] 未注册的表单项组件「${key}」，已回退为 el-input，请检查 schema.component 拼写`)
+	}
+	return Input
+})
+
 /** readonly 绑定值：仅 input 类控件且只读态时传 true，其余传 undefined（不落地为 DOM 属性） */
 const readonlyAttr = computed<boolean | undefined>(() => {
 	// El 前缀别名与短名等价（如 ElInput ≡ Input）
@@ -128,13 +145,22 @@ const clearableVal = computed<boolean>(() => {
 })
 
 /**
- * 控件回写 v-model。
- * 字符串裁掉首尾空格——Vue2 版依赖组件 v-model.trim 隐式完成，Vue3 组件修饰符不再生效，这里显式保留该行为。
+ * 控件回写 v-model：输入过程中原样回传，不裁剪——
+ * 若每次输入都 trim，受控回填会吞掉中间空格（"张 三" → "张三"），textarea 也无法输入换行
  * @param val 控件抛出的新值
  */
 function handleUpdate(val: unknown): void {
-	const next = typeof val === 'string' ? val.trim() : val
-	emit('update:modelValue', next)
+	emit('update:modelValue', val)
+}
+
+/**
+ * 失焦时裁掉字符串首尾空格（Vue3 下 v-model.trim 修饰符对组件 v-model 不生效，这里显式保留该行为）
+ */
+function handleBlur(): void {
+	const value = props.modelValue
+	if (typeof value === 'string' && value !== value.trim()) {
+		emit('update:modelValue', value.trim())
+	}
 }
 
 onMounted(() => {

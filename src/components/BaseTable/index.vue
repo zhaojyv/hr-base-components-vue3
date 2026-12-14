@@ -292,11 +292,12 @@ watch(
 	}
 )
 
-// 卸载时取消未触发的防抖请求，避免回调继续修改已销毁组件的状态
+// 卸载时取消未触发的防抖请求，并使在途请求失效（避免回调继续修改已销毁组件的状态与 emit）
 onBeforeUnmount(() => {
 	debouncedGetList?.cancel()
 	debouncedGetList = null
 	hasPendingDebounce = false
+	listSeq++
 })
 
 /** 列表变化回写 v-model */

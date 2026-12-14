@@ -34,18 +34,20 @@ export interface UseDialogSlots {
 
 /** 弹窗配置：除以下字段外的属性原样透传给 BaseDialog（如 title / width / showConfirm） */
 export interface UseDialogOptions {
-	/** 弹窗容器 id（缺省自动生成） */
-	id?: string
 	/** 内容组件（createDialog 从该字段读取；showDialog 通过第一参数传入）；无参函数按异步加载器处理 */
 	component?: DialogComponentInput
 	/** 传给内容组件的 props */
 	props?: Record<string, unknown>
 	/** 动态插槽 */
 	slots?: UseDialogSlots
+	/** 弹窗层级（透传 el-dialog 的 z-index）；缺省由 Element Plus 自动递增，后打开的弹窗在上层 */
+	zIndex?: number
 	/** 关闭回调（弹窗关闭、closeDialog 或 closeAllDialog 时触发一次） */
 	callback?: () => void
 	/** 点击「确定」时的原业务回调（入参为关闭函数，可控制关闭时机） */
 	confirm?: (done: () => void) => void | Promise<void>
+	/** 用户取消回调：点击默认「关闭」按钮或右上角关闭时触发；确认关闭与 closeDialog / closeAllDialog 不触发，也不拦截关闭 */
+	close?: () => void
 	/** 确认前拦截：返回 false（或抛错）阻止「确定」动作；拦截通过后执行 confirm，未提供 confirm 时默认关闭 */
 	beforeConfirm?: DialogBeforeHook
 	/** 关闭前拦截：返回 false（或抛错）阻止关闭；作用于右上角关闭、默认关闭按钮及 closeDialog / closeAllDialog（force 除外） */
@@ -63,7 +65,7 @@ export interface UseDialogReturn {
 	createDialog: (options?: UseDialogOptions) => Promise<string>
 	/** 按 id 关闭；force=true 跳过 beforeClose 拦截。返回是否已触发关闭 */
 	closeDialog: (id?: string, force?: boolean) => Promise<boolean>
-	/** 关闭当前 hook 实例创建的全部弹窗；force=true 跳过 beforeClose 拦截 */
+	/** 关闭当前页面的全部弹窗实例（跨 useDialog() 实例）；force=true 跳过 beforeClose 拦截 */
 	closeAllDialog: (force?: boolean) => Promise<void>
 }
 
@@ -79,6 +81,8 @@ interface DialogInstance {
 	closing: boolean
 	/** 确认流程进行中，忽略重复确认请求 */
 	confirming: boolean
+	/** 下一次 UI 关闭由确认触发：跳过取消回调（非 beforeConfirm 场景仍需 beforeClose） */
+	confirmInitiated: boolean
 	/** confirm 流程触发的关闭跳过 beforeClose（beforeConfirm 已拦截过） */
 	skipBeforeCloseOnce: boolean
 	/** 关闭动画兜底定时器（动画事件丢失时强制清理） */
@@ -175,7 +179,7 @@ export function useDialog(): UseDialogReturn {
 	/**
 	 * 弹出弹窗，将组件渲染到 BaseDialog 中
 	 * @param component 内容组件（第一参数）；缺省时回退 options.component
-	 * @param options 弹窗配置（BaseDialog 属性 + props/slots/callback/beforeConfirm/beforeClose）
+	 * @param options 弹窗配置（BaseDialog 属性 + props/slots/callback/close/confirm/beforeConfirm/beforeClose）
 	 * @param slots 额外插槽（与 options.slots 合并，优先级更高）
 	 * @returns 弹窗 id；SSR / 组件无效时返回空串，加载期间被取消时返回原 id
 	 */
@@ -188,9 +192,7 @@ export function useDialog(): UseDialogReturn {
 			console.warn('[useDialog] 非浏览器环境不可创建弹窗')
 			return ''
 		}
-		const id = options.id || `base-dialog-${++dialogUid}`
-		// 复用 id 时清掉上一次加载阶段的取消标记
-		cancelledDialogs.delete(id)
+		const id = `base-dialog-${++dialogUid}`
 		ownedIds.add(id)
 		loadingDialogs.add(id)
 		let comp: Component | null = null
@@ -209,14 +211,12 @@ export function useDialog(): UseDialogReturn {
 			console.error('[useDialog] 未提供可用的内容组件')
 			return ''
 		}
-		// 重复 id：先清理旧实例，避免同 id 弹窗叠加与实例表残留
-		destroyDialog(id, false)
 		const {
 			component: _component,
 			props,
 			slots: optionSlots,
 			callback,
-			id: _id,
+			close: closeCallback,
 			modelValue: _modelValue,
 			confirm: confirmCallback,
 			beforeConfirm,
@@ -246,8 +246,18 @@ export function useDialog(): UseDialogReturn {
 			instance.closedTimer = setTimeout(() => destroyDialog(id), CLOSE_FALLBACK_MS)
 		}
 
-		/** 关闭（先执行 beforeClose 拦截） */
-		const close = async (): Promise<boolean> => {
+		/** 触发用户取消回调：仅通知，异常不影响关闭 */
+		const notifyCancel = (): void => {
+			if (!closeCallback) return
+			try {
+				closeCallback()
+			} catch (error) {
+				console.error('[useDialog] close 回调执行失败', error)
+			}
+		}
+
+		/** 关闭（先执行 beforeClose 拦截）；fromCancel=true 表示用户取消，关闭开始后触发 close 回调 */
+		const close = async (fromCancel = false): Promise<boolean> => {
 			// 已进入退场窗口：不再重复执行 beforeClose（避免二次确认弹窗）
 			if (!visible.value || instance.closing) return false
 			instance.closing = true
@@ -257,20 +267,26 @@ export function useDialog(): UseDialogReturn {
 				// 拦截期间宿主卸载 / 实例被关闭：不再继续
 				if (!dialogInstances.has(id)) return false
 				forceClose()
+				if (fromCancel) notifyCancel()
 				return true
 			} finally {
 				instance.closing = false
 			}
 		}
 
-		/** UI 关闭入口：确认流程触发的关闭跳过 beforeClose（beforeConfirm 已拦截） */
+		/** UI 关闭入口：确认触发的关闭跳过 beforeClose/取消回调；用户取消触发 close 回调 */
 		const handleUiClose = (): void => {
 			if (instance.skipBeforeCloseOnce) {
 				instance.skipBeforeCloseOnce = false
 				forceClose()
 				return
 			}
-			void close()
+			if (instance.confirmInitiated) {
+				instance.confirmInitiated = false
+				void close()
+				return
+			}
+			void close(true)
 		}
 
 		/** 确认入口：先执行 beforeConfirm，再执行业务 confirm；未提供 confirm 时默认关闭 */
@@ -297,7 +313,15 @@ export function useDialog(): UseDialogReturn {
 					}
 					return
 				}
-				if (confirmCallback) await confirmCallback(done)
+				if (confirmCallback) {
+					// 标记确认来源：随后 done() 触发的 UI 关闭不走取消回调
+					const doneByConfirm = (): void => {
+						if (!dialogInstances.has(id)) return
+						instance.confirmInitiated = true
+						done()
+					}
+					await confirmCallback(doneByConfirm)
+				}
 			} finally {
 				// 异常路径同样复位，避免一次失败后按钮永久失效
 				instance.confirming = false
@@ -336,6 +360,7 @@ export function useDialog(): UseDialogReturn {
 			forceClose,
 			closing: false,
 			confirming: false,
+			confirmInitiated: false,
 			skipBeforeCloseOnce: false,
 			owner: ownedIds
 		}
@@ -365,11 +390,11 @@ export function useDialog(): UseDialogReturn {
 	}
 
 	/**
-	 * 关闭当前 hook 实例创建的全部弹窗
+	 * 关闭当前页面的全部弹窗实例（跨 useDialog() 实例）
 	 * @param force 是否跳过 beforeClose 拦截
 	 */
 	const closeAllDialog = async (force = false): Promise<void> => {
-		const ids = [...ownedIds]
+		const ids = [...new Set([...dialogInstances.keys(), ...loadingDialogs])]
 		for (const id of ids) {
 			if (dialogInstances.has(id)) {
 				await closeDialog(id, force)

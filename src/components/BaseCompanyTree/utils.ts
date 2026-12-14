@@ -97,3 +97,24 @@ export function buildCompanyTreeSubmitPayload(nodes: CompanyTreeNode[]): Company
 		nodes
 	}
 }
+
+/**
+ * 按主键从树数据反查组织名称（顿号分隔），用于父级预置/切换 modelValue 时的文案回显
+ * @param nodes 树数据
+ * @param codes 已选组织主键
+ * @returns 名称文案；一个都没命中返回空串
+ */
+export function collectNamesByCodes(nodes: CompanyTreeNode[], codes: string[]): string {
+	if (!codes.length) return ''
+	const nameMap = new Map<string, string>()
+	const walk = (list?: CompanyTreeNode[]): void => {
+		if (!Array.isArray(list)) return
+		list.forEach((node) => {
+			if (node.pkOrgId && node.orgName) nameMap.set(node.pkOrgId, node.orgName)
+			walk(node.childList)
+		})
+	}
+	walk(nodes)
+	const names = codes.map((code) => nameMap.get(code)).filter((name): name is string => !!name)
+	return names.join('、')
+}

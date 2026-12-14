@@ -25,7 +25,7 @@
 		v-bind="$attrs"
 	>
 		<el-option
-			v-for="item in options"
+			v-for="item in displayOptions"
 			:key="String(item[valueName])"
 			:label="item.name"
 			:value="item[valueName]"
@@ -100,6 +100,26 @@ const emit = defineEmits<{
 const loading = ref(false)
 const options = ref<Array<EmployeeRow & Record<string, unknown>>>([])
 const currentData = ref<string | number | unknown[]>('')
+/** 已选行缓存：搜索结果替换 options 后，已选值仍能显示「工号-姓名」而非裸工号 */
+const selectedCache = ref<Array<EmployeeRow & Record<string, unknown>>>([])
+
+/** 下拉渲染项：已选但不在当前结果中的行从缓存补回（清空关键字后标签与 change 对象不丢） */
+const displayOptions = computed(() => {
+	const values: unknown[] = props.multiple
+		? Array.isArray(currentData.value)
+			? currentData.value
+			: []
+		: currentData.value === '' || currentData.value === undefined || currentData.value === null
+			? []
+			: [currentData.value]
+	if (!values.length) return options.value
+	const extras = selectedCache.value.filter(
+		(item) =>
+			values.includes(item[props.valueName]) &&
+			!options.value.some((option) => option[props.valueName] === item[props.valueName])
+	)
+	return extras.length ? [...extras, ...options.value] : options.value
+})
 
 // 初始化防抖函数，避免每次调用重新创建
 const debouncedSearch = debounce((query: string) => handleSearch(query), 1000)
@@ -111,11 +131,15 @@ onBeforeUnmount(() => {
 	debouncedSearch.cancel()
 })
 
-// v-model 同步
+// v-model 同步：外部清空时同步清空已选缓存，避免下次搜索把旧选项补回下拉
 watch(
 	() => props.modelValue,
 	(val) => {
 		currentData.value = val as string | number | unknown[]
+		const isEmpty = props.multiple
+			? !Array.isArray(val) || val.length === 0
+			: val === '' || val === undefined || val === null
+		if (isEmpty) selectedCache.value = []
 	},
 	{ immediate: true, deep: true }
 )
@@ -189,16 +213,18 @@ function handleSearch(query: string): void {
 }
 
 function searchChange(e: string | Array<string | number>): void {
+	// 命中范围：本次结果 + 历史已选缓存（换关键字后历史项不在结果里也能回传完整行）
+	const known = [...options.value, ...selectedCache.value]
 	if (props.multiple) {
-		const selected = options.value.filter((element) => {
-			return (e as unknown[]).indexOf(element[props.valueName]) > -1
-		})
+		const selected = (e as unknown[])
+			.map((value) => known.find((element) => element[props.valueName] === value))
+			.filter((item): item is EmployeeRow & Record<string, unknown> => !!item)
+		selectedCache.value = selected
 		emit('update:modelValue', e)
 		emit('change', selected)
 	} else {
-		const selected = options.value.find((element) => {
-			return element[props.valueName] === e
-		})
+		const selected = known.find((element) => element[props.valueName] === e)
+		selectedCache.value = selected ? [selected] : []
 		emit('update:modelValue', e)
 		emit('change', selected)
 	}

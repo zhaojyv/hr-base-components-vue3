@@ -19,6 +19,7 @@ export * from './utils/permission'
 // 组件配套类型（宿主按需导入：表单 schema、班次选项等）
 export type { BaseFormSchema, BaseFormData, EditSchemaItem } from './components/BaseForm/components'
 export type { DisabledShift, ShiftId, ShiftOption, ShiftValue } from './components/BaseShiftSelect/utils'
+export type { UnitOption } from './components/BaseUnitSearch/types'
 
 /**
  * Vue 插件安装：注入适配器并全局注册全部 Base 组件

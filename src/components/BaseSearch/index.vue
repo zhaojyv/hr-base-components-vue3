@@ -172,7 +172,13 @@ async function handleSearch(query: string): Promise<void> {
 		ElMessage.error('请传入 api 方法')
 		return
 	}
-	if (!query.trim()) return
+	if (!query.trim()) {
+		// 清空关键字：作废在途请求并复位结果，避免慢响应回来时回填已清空的下拉
+		searchSeq++
+		loading.value = false
+		options.value = []
+		return
+	}
 	const seq = ++searchSeq
 	loading.value = true
 	const params: Record<string, unknown> = {

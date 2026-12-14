@@ -44,6 +44,14 @@ const props = defineProps({
 	systemCode: {
 		type: String,
 		default: undefined
+	},
+	/**
+	 * 严格系统隔离：传入 systemCode 但权限树没有任何 systemCode 字段时按无权限处理（fail-close）；
+	 * 默认 false 降级为忽略过滤（兼容权限树未按系统分层的存量宿主）
+	 */
+	strictSystemCode: {
+		type: Boolean,
+		default: false
 	}
 })
 
@@ -51,7 +59,8 @@ const show = computed(() =>
 	checkPermissionCodes(props.treeData, props.systemCode, {
 		codes: props.permission,
 		type: props.type,
-		matchType: props.matchType
+		matchType: props.matchType,
+		strictSystemCode: props.strictSystemCode
 	})
 )
 </script>

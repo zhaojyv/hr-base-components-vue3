@@ -96,15 +96,27 @@ const emit = defineEmits<{
 
 const loading = ref(false)
 const options = ref<Array<Record<string, unknown>>>([])
+/**
+ * 已选选项缓存：远程结果替换 options 后，仍处于选中状态但不在新结果中的选项从这里补回，
+ * 保证多选标签与 change 回传对象不丢 label（搜索其他关键字后旧选项只剩值）
+ */
+const selectedCache = ref<Array<Record<string, unknown>>>([])
 
 // 选项渲染数据：label / disabled 收窄为控件可用类型，value 原样透传
-const optionList = computed(() =>
-	options.value.map((item) => ({
+const optionList = computed(() => {
+	const list = [...options.value]
+	if (props.multiple && selectedCache.value.length) {
+		const extras = selectedCache.value.filter(
+			(cached) => !list.some((item) => item[props.valueName] === cached[props.valueName])
+		)
+		if (extras.length) list.unshift(...extras)
+	}
+	return list.map((item) => ({
 		value: item[props.valueName],
 		label: String(item[props.labelName] ?? ''),
 		disabled: Boolean(item.disabled)
 	}))
-)
+})
 
 /** 搜索请求序号：丢弃过期响应，避免先发后到覆盖最新结果 */
 let searchSeq = 0
@@ -123,6 +135,17 @@ watch(
 		options.value = [...(val || [])]
 	},
 	{ immediate: true, deep: true }
+)
+
+// 外部清空 v-model 时同步清空已选缓存，避免下次搜索把旧选项补回下拉
+watch(
+	() => props.modelValue,
+	(val) => {
+		const isEmpty = props.multiple
+			? !Array.isArray(val) || val.length === 0
+			: val === '' || val === null || val === undefined
+		if (isEmpty) selectedCache.value = []
+	}
 )
 
 /**
@@ -190,13 +213,23 @@ function handleUpdate(val: unknown): void {
 }
 
 /**
- * 选中后额外抛出 change，携带选中项对象
+ * 选中后额外抛出 change，携带选中项对象；同时维护已选缓存，值仍在、选项已换时标签不丢
  * @param val el-select change 事件抛出的新值
  */
 function handleChange(val: unknown): void {
-	const selected = props.multiple
-		? options.value.filter((item) => (val as unknown[]).includes(item[props.valueName]))
-		: options.value.find((item) => item[props.valueName] === val)
+	// 命中范围：本次结果 + 历史已选缓存（多选时历史项不在当前结果里也能回传完整对象）
+	const known = [...options.value, ...selectedCache.value]
+	if (props.multiple) {
+		const selected = (Array.isArray(val) ? val : []).map((value) =>
+			known.find((item) => item[props.valueName] === value)
+		) as Array<Record<string, unknown> | undefined>
+		// 清空或取消勾选后同步收缩缓存，避免缓存无限累积
+		selectedCache.value = selected.filter((item): item is Record<string, unknown> => !!item)
+		emit('change', val, selectedCache.value)
+		return
+	}
+	const selected = known.find((item) => item[props.valueName] === val)
+	selectedCache.value = selected ? [selected] : []
 	emit('change', val, selected)
 }
 </script>

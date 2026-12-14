@@ -7,9 +7,14 @@
  * @Description  : 通用工具（深拷贝、URL 查询参数解析、接口成功判定）
  *
  */
-export const deepClone = (obj) => {
+export const deepClone = (obj, seen?: WeakMap<object, unknown>) => {
 	if (obj === null) return null
 	if (typeof obj !== 'object') return obj
+	const visited = seen || new WeakMap<object, unknown>()
+	// 循环引用：命中已克隆对象时复用克隆体，避免无限递归爆栈（同时保留共享引用关系）
+	if (visited.has(obj)) return visited.get(obj)
+	// Blob / File 等宿主对象内部状态无法通过枚举属性还原，原样返回
+	if (typeof Blob !== 'undefined' && obj instanceof Blob) return obj
 	if (obj instanceof Date) {
 		const date = new Date()
 		date.setTime(obj.getTime())
@@ -22,24 +27,30 @@ export const deepClone = (obj) => {
 	}
 	// 数组必须走独立分支：Object.create(Array.prototype) 得到的是普通对象，不具备数组行为（length/索引/spread 全失效）
 	if (Array.isArray(obj)) {
-		return obj.map((item) => deepClone(item))
+		const cloned: unknown[] = []
+		visited.set(obj, cloned)
+		obj.forEach((item) => cloned.push(deepClone(item, visited)))
+		return cloned
 	}
 	if (obj instanceof Map) {
 		const map = new Map()
-		obj.forEach((value, key) => map.set(deepClone(key), deepClone(value)))
+		visited.set(obj, map)
+		obj.forEach((value, key) => map.set(deepClone(key, visited), deepClone(value, visited)))
 		return map
 	}
 	if (obj instanceof Set) {
 		const set = new Set()
-		obj.forEach((value) => set.add(deepClone(value)))
+		visited.set(obj, set)
+		obj.forEach((value) => set.add(deepClone(value, visited)))
 		return set
 	}
 	// 用原型创建空对象，兼容 Object.create(null) 等无 constructor 的对象
 	const newObj = Object.create(Object.getPrototypeOf(obj))
+	visited.set(obj, newObj)
 	for (const key in obj) {
 		// 不直接调用 obj.hasOwnProperty，避免原型链被污染或对象无该继承方法时出错
 		if (Object.prototype.hasOwnProperty.call(obj, key)) {
-			newObj[key] = deepClone(obj[key])
+			newObj[key] = deepClone(obj[key], visited)
 		}
 	}
 	return newObj

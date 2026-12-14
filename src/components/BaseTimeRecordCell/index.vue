@@ -16,7 +16,11 @@
 			:key="index"
 			class="cp"
 			:class="{ blues: blueText }"
+			role="button"
+			tabindex="0"
 			@click="emit('click')"
+			@keydown.enter.prevent="emit('click')"
+			@keydown.space.prevent="emit('click')"
 		>
 			<span
 				v-if="item.missInCardStatus"
@@ -24,7 +28,7 @@
 			>
 				缺卡
 			</span>
-			{{ item.startTime ? dayjs(item.startTime).format('HH:mm') : '' }}
+			{{ formatTime(item.startTime) }}
 			<span
 				v-if="item.lateStatus"
 				class="reds"
@@ -33,7 +37,7 @@
 			</span>
 			&nbsp; -
 			<span v-if="isNextDay(item)">次日</span>
-			{{ item.endTime ? dayjs(item.endTime).format('HH:mm') : '' }}
+			{{ formatTime(item.endTime) }}
 			<span
 				v-if="item.leaveEarlyStatus"
 				class="reds"
@@ -93,6 +97,16 @@ const emit = defineEmits<{
 }>()
 
 /**
+ * 时间显示（HH:mm）：空值与非法时间串统一显示空串，避免渲染 "Invalid Date"
+ * @param value 时间串
+ */
+function formatTime(value?: string): string {
+	if (!value) return ''
+	const date = dayjs(value)
+	return date.isValid() ? date.format('HH:mm') : ''
+}
+
+/**
  * 判断时间段是否跨天
  * @param item 时间段
  * @returns 是否次日
@@ -102,7 +116,7 @@ function isNextDay(item: TimeRecordItem): boolean {
 }
 
 // 对外暴露方法名与 Vue2 版本保持一致
-defineExpose({ isNextDay })
+defineExpose({ isNextDay, formatTime })
 </script>
 
 <style scoped lang="scss">

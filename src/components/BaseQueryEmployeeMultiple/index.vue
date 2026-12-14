@@ -24,7 +24,7 @@
 		:multiple="true"
 	>
 		<el-option
-			v-for="item in options"
+			v-for="item in displayOptions"
 			:key="item.value"
 			:label="item.label"
 			:value="item.value"
@@ -94,6 +94,23 @@ function toOptionValue(item: { staffCode: string; staffName: string }): string {
 	return `${item.staffName}-${item.staffCode}`
 }
 
+/**
+ * 下拉渲染项：已选但不在当前搜索结果中的员工从选中缓存补回，
+ * 保证清空关键字或换关键字后已选标签仍显示「姓名-工号」而不是裸展示值
+ */
+const displayOptions = computed<EmployeeOption[]>(() => {
+	const selectedValues = currentData.value
+	if (!selectedValues.length) return options.value
+	const extras = selectedValues
+		.filter((value) => !options.value.some((option) => option.value === value))
+		.map((value) => {
+			const staff = selectedMap.get(value)
+			return staff ? { ...staff, label: value, value } : null
+		})
+		.filter((item): item is EmployeeOption => !!item)
+	return extras.length ? [...extras, ...options.value] : options.value
+})
+
 // 初始化防抖函数，避免每次调用重新创建
 const debouncedSearch = debounce((query: string) => handleSearch(query), 300)
 /** 搜索请求序号：丢弃过期响应，避免慢请求覆盖最新结果 */
@@ -132,7 +149,13 @@ function search(query: string): void {
 }
 
 function handleSearch(query: string): void {
-	if (!query.trim()) return
+	if (!query.trim()) {
+		// 清空关键字：作废在途请求并清空结果，避免慢响应回来时回填已清空的下拉
+		searchSeq++
+		loading.value = false
+		options.value = []
+		return
+	}
 	const seq = ++searchSeq
 	loading.value = true
 	const params = {

@@ -169,6 +169,15 @@ const props = defineProps({
 	disabled: {
 		type: Boolean,
 		default: false
+	},
+	/**
+	 * 外部数据同步模式：
+	 * merge（默认，兼容存量）只增改不删除；replace 以外部对象为准，外部缺失的键同步删除
+	 */
+	syncMode: {
+		type: String as PropType<'merge' | 'replace'>,
+		default: 'merge',
+		validator: (value: string) => ['merge', 'replace'].includes(value)
 	}
 })
 
@@ -203,14 +212,34 @@ const externalValue = computed<BaseFormData>(() => props.modelValue ?? props.for
  */
 let syncingFromExternal = false
 
+/** 上次生效的 schema 指纹：内容等价时跳过重建，避免父级模板内联 schema 的重渲染冲掉 addSchema/removeSchema 结果 */
+let schemaFingerprint = ''
+
+/**
+ * 计算 schema 指纹：函数等不可序列化字段自然忽略（仅内容等价判定，不做深拷贝）
+ * 序列化失败（如循环引用）返回空串，调用方按「已变化」处理以保持旧行为
+ */
+function computeSchemaFingerprint(list: BaseFormSchema[]): string {
+	try {
+		return JSON.stringify(list)
+	} catch {
+		return ''
+	}
+}
+
 // schema 变化时同步表单项集合，并按优先级补齐缺失的初始值
 watch(
 	() => props.schema,
 	(newVal) => {
 		if (!newVal || !newVal.length) {
 			schemaList.value = []
+			schemaFingerprint = ''
 			return
 		}
+		const fingerprint = computeSchemaFingerprint(newVal)
+		// 指纹一致说明内容未变（父级模板内联 schema 每次渲染都是新数组）：保留动态增删改结果，不重建
+		if (fingerprint && fingerprint === schemaFingerprint) return
+		schemaFingerprint = fingerprint
 		// 拷贝后持有：removeSchema / editSchema 会改动 schemaList，
 		// 直接引用 props.schema 会反向改写父级数组
 		schemaList.value = [...newVal]
@@ -226,10 +255,23 @@ watch(
 	{ deep: true, immediate: true }
 )
 
-// 外部数据变化时只增改不删除地合并进 formData（与 Vue2 版行为一致）
+// 外部数据变化时按 syncMode 合并进 formData：merge（默认）只增改不删除（与 Vue2 版行为一致），replace 以外部对象为准
 watch(
 	externalValue,
 	(newVal) => {
+		if (props.syncMode === 'replace') {
+			syncingFromExternal = true
+			const external = newVal && typeof newVal === 'object' ? newVal : {}
+			// 外部对象缺失的键同步删除，避免父级清空/切换记录后表单残留旧值
+			Object.keys(formData).forEach((key) => {
+				if (!Object.prototype.hasOwnProperty.call(external, key)) delete formData[key]
+			})
+			Object.assign(formData, external)
+			nextTick(() => {
+				syncingFromExternal = false
+			})
+			return
+		}
 		const changes = pickExternalChanges(formData, newVal)
 		if (!Object.keys(changes).length) return
 		syncingFromExternal = true

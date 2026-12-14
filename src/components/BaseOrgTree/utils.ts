@@ -65,10 +65,12 @@ export function isValidTreeData(res?: { data?: Array<{ orgCode?: string; childLi
 
 /**
  * 收集勾选节点：勾选节点直接收集，半选节点继续下钻
+ * checkStrictly 模式下父子不联动，祖先不是半选态，因此所有未勾选分支都要下钻才能找到已勾选的子节点
  * @param tree el-tree 实例
+ * @param checkStrictly 是否父子不关联模式（与 el-tree check-strictly 对齐）
  * @returns 勾选的组织数据
  */
-export function getSelectedNodes(tree?: TreeInstance | null): OrgTreeNode[] {
+export function getSelectedNodes(tree?: TreeInstance | null, checkStrictly = false): OrgTreeNode[] {
 	const checkedNodes: OrgTreeNode[] = []
 	const traverse = (node: TreeInstance | TreeChildNode): void => {
 		const rootNode = (node as TreeInstance).root
@@ -77,8 +79,10 @@ export function getSelectedNodes(tree?: TreeInstance | null): OrgTreeNode[] {
 		list.forEach((child) => {
 			if (child.checked) {
 				checkedNodes.push(child.data)
+				return
 			}
-			if (child.indeterminate) {
+			// 半选节点下钻（级联模式）；严格模式下未勾选节点也可能含有已勾选的后代，同样下钻
+			if (child.indeterminate || checkStrictly) {
 				traverse(child)
 			}
 		})

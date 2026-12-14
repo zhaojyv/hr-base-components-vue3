@@ -43,6 +43,7 @@
 					:props="treeProps"
 					node-key="pkOrgId"
 					show-checkbox
+					:check-strictly="checkStrictly"
 					empty-text="暂无数据"
 					:default-expanded-keys="expandedKeys"
 					:filter-node-method="filterNode"
@@ -65,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type PropType } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type PropType } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { getAdapter, resolveAdapters } from '../../config'
@@ -75,6 +76,7 @@ import {
 	markCompanyDisabled,
 	getExpandedKeys,
 	getSelectedDepartmentNodes,
+	collectNamesByCodes,
 	buildCompanyTreeSubmitPayload,
 	type CompanyTreeNode,
 	type TreeInstance
@@ -87,6 +89,15 @@ const props = defineProps({
 	modelValue: {
 		type: Array as PropType<string[]>,
 		default: undefined
+	},
+	/**
+	 * 父子节点是否不关联（透传 el-tree check-strictly）：
+	 * 回显只含父级编码时，默认级联会把全部子部门勾选，提交范围被放大；
+	 * 需要「回显什么就提交什么」的场景传 true
+	 */
+	checkStrictly: {
+		type: Boolean,
+		default: false
 	},
 	// 组件级适配器（优先于全局配置）
 	adapter: {
@@ -137,10 +148,30 @@ watch(
 			// 父级重置为空：同步清空名称回显与勾选态，避免输入框残留上一次的文案
 			selectedNames.value = ''
 			treeRef.value && treeRef.value.setCheckedKeys([])
+			return
 		}
+		// 非空：树已加载时立即回填名称与勾选态；未加载时由 loadTreeData 完成后补
+		syncSelectionFromTree()
 	},
 	{ immediate: true }
 )
+
+/** 按当前已选编码回填名称文案与树勾选态（树未加载/节点不在树中时保持原状，加载完成后再补） */
+function syncSelectionFromTree(): void {
+	if (!treeData.value.length) return
+	treeRef.value && treeRef.value.setCheckedKeys(selectedCodes.value)
+	const names = collectNamesByCodes(treeData.value, selectedCodes.value)
+	if (names) selectedNames.value = names
+}
+
+/** 聚焦打开弹窗的延迟任务句柄 */
+let focusOpenTimer: ReturnType<typeof setTimeout> | null = null
+/** 同一次点击内发生了 clear：抑制本次聚焦打开弹窗（点清除图标会先聚焦触发 showTree，随后 clear 又关闭弹窗，导致弹窗闪烁） */
+let clearedInCurrentGesture = false
+
+onBeforeUnmount(() => {
+	if (focusOpenTimer) clearTimeout(focusOpenTimer)
+})
 
 /**
  * 点击输入框弹出组织树并加载数据
@@ -149,11 +180,20 @@ watch(
 function showTree(event: FocusEvent): void {
 	const target = event.target as HTMLElement | null
 	target && target.blur()
-	const alreadyOpen = dialogVisible.value
-	dialogVisible.value = true
-	// 同一打开周期内重复触发（如程序化 focus）：复用已加载数据，避免重复请求
-	if (alreadyOpen && loadedInSession.value) return
-	loadTreeData()
+	// 延后到宏任务再打开：若本次点击紧接着触发 clear（点清除图标），则不再弹窗
+	if (focusOpenTimer) clearTimeout(focusOpenTimer)
+	focusOpenTimer = setTimeout(() => {
+		focusOpenTimer = null
+		if (clearedInCurrentGesture) {
+			clearedInCurrentGesture = false
+			return
+		}
+		const alreadyOpen = dialogVisible.value
+		dialogVisible.value = true
+		// 同一打开周期内重复触发（如程序化 focus）：复用已加载数据，避免重复请求
+		if (alreadyOpen && loadedInSession.value) return
+		loadTreeData()
+	}, 0)
 }
 
 /** 加载公司组织树并回显已选节点 */
@@ -200,6 +240,9 @@ function loadTreeData(): void {
 				const tree = treeRef.value
 				if (!tree) return
 				tree.setCheckedKeys(selectedCodes.value)
+				// 树加载完成后回填名称：父级预置的编码此时才能从树数据反查到文案
+				const names = collectNamesByCodes(treeData.value, selectedCodes.value)
+				if (names) selectedNames.value = names
 				/* 数据每次重新加载，default-expanded-keys 不再生效，需手动展开 */
 				expandedKeys.value.forEach((key) => {
 					const node = tree.store && tree.store.nodesMap && tree.store.nodesMap[key]
@@ -259,6 +302,11 @@ function handleSubmit(): void {
 
 /** 输入框清空：同步清空已选并通知父级重新查询 */
 function handleInputClear(): void {
+	clearedInCurrentGesture = true
+	// 防御：clear 若非紧随聚焦（程序化触发等），下一宏任务复位，避免误伤后续正常聚焦
+	setTimeout(() => {
+		clearedInCurrentGesture = false
+	}, 0)
 	clearTree()
 	emit('update:modelValue', [])
 	emit('treeSubmit', { codes: [], names: '', nodes: [] })
