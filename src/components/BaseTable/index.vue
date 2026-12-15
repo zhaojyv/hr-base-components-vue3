@@ -80,7 +80,7 @@
 		</div>
 		<TableSetting
 			ref="settingRef"
-			:storage-key="storageKey"
+			:storage-key="columnStorageKey"
 			:setting="settingGroups"
 			@confirm="handleSettingConfirm"
 		/>
@@ -90,12 +90,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useSlots, watch, type PropType } from 'vue'
 import type { TableInstance } from 'element-plus'
+import { useRoute } from 'vue-router'
 import ColumnRender from './ColumnRender'
 import TableSetting from './src/tableSetting.vue'
 import BaseEmpty from '../BaseEmpty/index.vue'
 import debounce from '../../utils/debounce'
 import { deepClone } from '../../utils'
-import { buildSettingGroups, resolveColumns, type TableSettingPreset } from './columnsSetting'
+import { buildColumnStorageKey, buildSettingGroups, resolveColumns, type TableSettingPreset } from './columnsSetting'
 import type { TableColumnConfig } from '../../types/business'
 
 defineOptions({ name: 'BaseTable', inheritAttrs: false })
@@ -207,7 +208,7 @@ const props = defineProps({
 		type: Object as PropType<TableSettingPreset>,
 		default: () => ({})
 	},
-	/** 列设置 localStorage 键，完全由调用方决定；为空时不持久化 */
+	/** 列设置缓存键（兼容外部传入）：传值时直接作为 localStorage 键；未传时按原宿主规则生成 userCode_routePath[_setting.id] */
 	storageKey: {
 		type: String,
 		default: ''
@@ -232,6 +233,7 @@ const emit = defineEmits<{
 }>()
 
 const slots = useSlots()
+const route = useRoute()
 
 /** 分页布局（与原组件保持一致） */
 const layout = 'total, sizes, prev, pager, next, jumper'
@@ -254,6 +256,13 @@ let debouncedGetList: DebouncedListRequest | null = null
 /** 防抖窗口内是否有挂起调用：取消时用于复位 loading，避免加载态卡死 */
 let hasPendingDebounce = false
 
+/** 列设置缓存键：外部传入 storageKey 直接使用；未传时沿用原宿主规则 userCode_routePath[_setting.id] */
+const columnStorageKey = computed(() => {
+	if (props.storageKey) return props.storageKey
+	const settingId = props.setting?.id ? String(props.setting.id) : ''
+	return buildColumnStorageKey(route?.path || '', settingId)
+})
+
 /** 列设置入口显隐：无预设时按钮没有可选项，直接隐藏 */
 const showSettingEntry = computed(
 	() => props.showColumnsSetting && !!(props.setting?.simple?.length || props.setting?.default?.length)
@@ -271,9 +280,14 @@ const tableClass = computed(() => [
 
 // 列配置 / 预设 / 缓存键变化时重算渲染列，保证外部更新 columns 后表格随之刷新
 watch(
-	() => [props.columns, props.setting, props.showColumnsSetting, props.storageKey],
+	() => [props.columns, props.setting, props.showColumnsSetting, columnStorageKey.value],
 	() => {
-		columnList.value = resolveColumns(props.columns, props.setting, props.showColumnsSetting, props.storageKey)
+		columnList.value = resolveColumns(
+			props.columns,
+			props.setting,
+			props.showColumnsSetting,
+			columnStorageKey.value
+		)
 	},
 	{ deep: true, immediate: true }
 )

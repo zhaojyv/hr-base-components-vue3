@@ -14,7 +14,35 @@ import { deepClone } from '../../utils'
 export interface TableSettingPreset {
 	default?: string[]
 	simple?: string[]
+	/** 列设置缓存标识：拼接到 userCode_routePath 之后（与旧版 BaseTable setting.id 一致） */
+	id?: string
 	[key: string]: unknown
+}
+
+/** 读取当前登录用户工号（沿用宿主 system-userInfo 会话约定）；存储访问异常（沙箱 iframe / 禁用存储）统一回落空串 */
+function getCurrentUserCode(): string {
+	try {
+		if (typeof sessionStorage === 'undefined') return ''
+		const raw = sessionStorage.getItem('system-userInfo')
+		if (!raw) return ''
+		const parsed = JSON.parse(raw)
+		return parsed && typeof parsed.userCode === 'string' ? parsed.userCode : ''
+	} catch {
+		return ''
+	}
+}
+
+/**
+ * 生成列设置 localStorage 键（沿用原 hr-performance-front BaseTable 规则）：
+ * `${userCode}_${route.path}${settingId ? '_' + settingId : ''}`
+ * @param routePath 当前路由 path
+ * @param settingId 列设置标识后缀（缺省取 setting.id）
+ */
+export function buildColumnStorageKey(routePath = '', settingId = ''): string {
+	const userCode = getCurrentUserCode()
+	// 工号与路由均不可用时不生成退化键（如 "_"），回落为空键即不持久化
+	if (!userCode && !routePath) return ''
+	return `${userCode}_${routePath}${settingId ? `_${settingId}` : ''}`
 }
 
 /** 设置抽屉中的一组预设按钮 */
@@ -181,12 +209,13 @@ export interface ColumnCacheResult {
 
 /**
  * 读取列设置缓存（已按当前列白名单净化）
- * @param storageKey 调用方传入的 localStorage 键；为空表示不持久化
+ * @param storageKey BaseTable 生成的完整 localStorage 键
  * @param columns 当前列配置：用于过滤掉已不存在的列与脏数据
  */
 export function readColumnCache(storageKey: string, columns: TableColumnConfig[]): ColumnCacheResult | null {
-	if (!storageKey || typeof localStorage === 'undefined') return null
+	if (!storageKey) return null
 	try {
+		if (typeof localStorage === 'undefined') return null
 		const raw = localStorage.getItem(storageKey)
 		if (!raw) return null
 		const parsed = JSON.parse(raw)
@@ -202,11 +231,12 @@ export function readColumnCache(storageKey: string, columns: TableColumnConfig[]
 
 /**
  * 写入列设置缓存
- * @param storageKey 调用方传入的 localStorage 键；为空表示不持久化
+ * @param storageKey BaseTable 生成的完整 localStorage 键
  */
 export function writeColumnCache(storageKey: string, columns: TableColumnConfig[]): void {
-	if (!storageKey || typeof localStorage === 'undefined') return
+	if (!storageKey) return
 	try {
+		if (typeof localStorage === 'undefined') return
 		localStorage.setItem(storageKey, JSON.stringify(columns))
 	} catch (error) {
 		// 隐私模式 / 配额超限：写入失败不影响本次显隐，仅记录
@@ -221,7 +251,7 @@ export function writeColumnCache(storageKey: string, columns: TableColumnConfig[
  * @param columns 调用方列配置
  * @param setting 预设（simple / default）
  * @param showColumnsSetting 是否开启列设置
- * @param storageKey 调用方传入的 localStorage 键（禁止组件内部拼 userCode / 路由）
+ * @param storageKey BaseTable 生成的完整 localStorage 键（userCode_routePath[_标识]）
  */
 export function resolveColumns(
 	columns: TableColumnConfig[],

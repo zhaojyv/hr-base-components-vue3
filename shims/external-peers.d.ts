@@ -16,7 +16,12 @@ declare module 'vue-router' {
 		push(to: unknown): void
 		replace(to: unknown): void
 	}
+	export interface RouteLocationNormalizedLoaded {
+		path: string
+		[key: string]: unknown
+	}
 	export function useRouter(): Router | undefined
+	export function useRoute(): RouteLocationNormalizedLoaded | undefined
 }
 
 declare module '@js-preview/docx'

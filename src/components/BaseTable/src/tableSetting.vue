@@ -4,7 +4,7 @@
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
  * @LastEditTime : 2026-12-11 10:00:00
  * @FilePath     : /work-attendance-web/src/components/BaseTable/src/tableSetting.vue
- * @Description  : 表格列设置抽屉（勾选显示列 + 预设快捷切换，按调用方 storageKey 持久化）
+ * @Description  : 表格列设置抽屉（勾选显示列 + 预设快捷切换，按 BaseTable 解析后的 storageKey 持久化）
  *
 -->
 <template>
@@ -62,7 +62,7 @@ import type { TableColumnConfig } from '../../../types/business'
 defineOptions({ name: 'BaseTableSetting' })
 
 const props = defineProps({
-	/** 列设置 localStorage 键（由调用方提供；为空时不持久化） */
+	/** 列设置 localStorage 完整键（由 BaseTable 解析外部 storageKey / 原宿主规则后传入） */
 	storageKey: {
 		type: String,
 		default: ''
