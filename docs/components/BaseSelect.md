@@ -297,7 +297,7 @@ onMounted(async () => {
 
 ## 相关组件
 
-- [BaseForm 动态表单](./BaseForm.md)：schema 中 `component: 'Select'` 使用内置 Select 包装（`select` 事件语义略有差异）；
+- [BaseForm 动态表单](./BaseForm.md)：schema 中 `component: 'ElSelect'` 使用内置 Select 包装（`select` 事件语义略有差异）；
 - [BaseTableSearch 表格搜索](./BaseTableSearch.md)：下拉搜索项的常用组合；
 - [BaseSearch 远程搜索下拉](./BaseSearch.md)：选项需要按关键字远程加载时使用；
 - [BaseUnitSearch 单位选择](./BaseUnitSearch.md)：适配器取数的单位下拉。

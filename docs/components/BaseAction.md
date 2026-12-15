@@ -175,7 +175,7 @@ const permissionStore = usePermissionStore()
 
 ## 行为与状态
 
-**布局**：根节点 `display: inline-flex`、`align-items: center`、`flex-wrap: wrap`、`padding: 10px 16px`、`margin-bottom: 10px`，背景 `var(--el-bg-color)`（白底，暗色主题下自动变深）。
+**布局**：根节点 `display: inline-flex`、`align-items: center`、`flex-wrap: wrap`、`padding: 10px 16px`、`margin-bottom: 10px`，背景 `#ffffff`（白底）。
 
 **宽度**：`inline-flex` 决定容器宽度随内容收缩；只有显式改成 `display: flex` 或在 flex 父级中被拉伸时才占满整行。父级宽度不足时按钮按 `flex-wrap: wrap` 换行。
 

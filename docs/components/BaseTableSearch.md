@@ -1,6 +1,6 @@
 # BaseTableSearch 表格搜索
 
-schema 驱动的搜索区：内部组合 [BaseForm](./BaseForm.md)（栅格表单）+ 查询 / 重置按钮，可选「展开 / 收起」折叠、折叠区脏值角标与额外按钮插槽。
+schema 驱动的搜索区：内部组合 [BaseForm](./BaseForm.md)（栅格表单）+ 查询 / 重置按钮，可选「展开 / 收起」折叠、折叠区脏值徽标与额外按钮插槽。
 
 ## 在线预览
 
@@ -15,8 +15,8 @@ schema 驱动的搜索区：内部组合 [BaseForm](./BaseForm.md)（栅格表�
 
 ## 适用场景
 
-- 表格页顶部的查询区：搜索项由 schema 配置，查询 / 重置按钮、折叠与角标都由组件统一处理；
-- 搜索项较多、希望默认收起前几项的场景：`showLimit` + `limit`，折叠区有值时自动提示角标；
+- 表格页顶部的查询区：搜索项由 schema 配置，查询 / 重置按钮、折叠与徽标都由组件统一处理；
+- 搜索项较多、希望默认收起前几项的场景：`showLimit` + `limit`，折叠区有值时自动提示徽标；
 - 需要统一「查询前校验」的查询区：配置 `rules` 后点击查询先校验，未通过不触发查询；
 - 查询区需要额外的导出 / 批量操作按钮：使用默认插槽，与查询 / 重置按钮排在同一区域。
 
@@ -33,7 +33,7 @@ const schema = [
 	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' } },
 	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } },
 	{
-		component: 'Select',
+		component: 'ElSelect',
 		formItemProp: { prop: 'status', label: '状态' },
 		componentProp: {
 			options: [
@@ -246,17 +246,19 @@ function handleExport(): void {
 | --- | --- | --- | --- |
 | schema | `SearchSchemaItem[]` | `[]` | 搜索项配置，结构同 BaseForm schema（`component` / `formItemProp` / `componentProp` / `col` / `hidden` / `slot` / `listeners`） |
 | modelValue | `Record<string, unknown>` | `undefined` | v-model：表单数据，输入时实时回写（深拷贝快照） |
-| labelWidth | `string` | `'100px'` | 非行内模式的标签宽度 |
+| labelWidth | `string` | `'120px'` | 非行内模式的标签宽度 |
 | isCol | `boolean \| string` | `true` | 透传给 BaseForm；BaseForm 中声明但未参与渲染 |
 | inline | `boolean \| string` | `true` | 是否行内表单；字符串 `'false'` 与空串按 `false` 处理，其余非空字符串按 `true` |
 | disabled | `boolean` | `false` | 禁用整个搜索表单；查询 / 重置 / 展开按钮位于 `el-form` 内，也会随表单一起禁用 |
 | limit | `number` | `3` | `showLimit` 开启时收起状态展示的项数 |
 | showLimit | `boolean` | `false` | 是否启用「展开 / 收起」折叠 |
+| showHiddenDirtyBadge | `boolean` | `true` | 是否显示折叠区徽标（统计折叠区有值字段数），仅收起时渲染 |
 | confirm | `boolean` | `true` | 是否显示查询按钮 |
 | reset | `boolean` | `true` | 是否显示重置按钮 |
 | confirmText | `string` | `'查询'` | 查询按钮文案 |
 | resetText | `string` | `'重置'` | 重置按钮文案 |
 | rules | `FormRules` | `{}` | 校验规则；非空时点击查询先校验，未通过不触发 `search` |
+| inlineWidth | `number \| string` | `240` | 行内模式下控件宽度：数字按 px 处理，字符串（如 `'50%'`）原样使用 |
 
 其余未声明属性（`size`、`label-position` 等）透传给内部 BaseForm，最终落到 `el-form`；`class` / `style` 留在根容器 `.BaseTableSearch` 上。
 
@@ -296,13 +298,13 @@ function handleExport(): void {
 - `label-width` 与布局判断共用归一化后的 `inlineValue`：字符串 `'false'` 按非行内渲染时同样应用 `labelWidth`；
 - 查询 / 重置 / 展开按钮与默认插槽都渲染在 BaseForm 的额外表单项里；`disabled` 会经 `el-form` 上下文同时禁用表单控件与 `el-button`（按钮也处于 `el-form` 内）。
 
-### 折叠与角标
+### 折叠与徽标
 
 - 折叠按钮仅在 `showLimit && schema.length > limit` 时出现；收起时只把前 `limit` 项交给 BaseForm，展开时传完整 schema；
 - `showLimit` / `limit` / `schema` 变化都会重新计算展示项；schema 深变化（包括改某行的 `componentProp.options`）会让列表回到收起态；
 - `limit <= 0` 时不做裁剪（一次性展示全部），但按钮显隐仍按 `schema.length > limit` 判断，可能出现「收起」按钮，建议 `limit` 传正整数；
-- 折叠区脏值角标：统计 `schema.slice(limit)` 中「已填写且与 `formItemProp.value` 不同」的项数，显示在「展开」文字右上角；仅收起时显示；
-- 「已填写」判定：`''`、`null`、`undefined`、空数组视为空，`0` / `false` / 非空数组视为已填；默认值也是空值时，只要已填写就算改动；
+- 折叠区脏值徽标：统计 `schema.slice(limit)` 中「有值且与 `formItemProp.value` 不同」的项数，显示在「展开」文字右上角；仅收起时显示，可通过 `showHiddenDirtyBadge`（默认 `true`）关闭；
+- 「有值」判定：`''`、`null`、`undefined`、空数组视为空，`0` / `false` / 非空数组视为有值；默认值也是空值时，只要有值就算改动；
 - 数组值按长度与逐元素 `===` 比较（顺序敏感），对象值按引用比较；
 - 收起状态下、从未展开过的折叠项不会被 BaseForm 渲染，其 schema 默认值也不会初始化进表单数据；展开后才补齐。
 
@@ -337,7 +339,7 @@ function handleExport(): void {
 | 校验失败后为什么列表没有收回？ | 有意保持展开，避免用户看不到折叠区的错误；需要收起可手动点「收起」 |
 | `inline` 传字符串 `'false'` 是什么效果？ | 按非行内（栅格）渲染，`label-width` 正常应用 `labelWidth` 配置 |
 | 为什么没有「展开」按钮？ | 需要同时满足 `showLimit` 为真且 `schema.length > limit`；`limit <= 0` 时虽不裁剪但按钮可能出现「收起」 |
-| 折叠区明明有值，角标为什么不显示？ | 角标只在收起时渲染；值需「非空且与 schema 默认值不同」，且字段必须位于 `schema.slice(limit)` 中 |
+| 折叠区明明有值，徽标为什么不显示？ | `showHiddenDirtyBadge` 为 `false`，或非收起状态；值需「有值且与 schema 默认值不同」，且字段必须位于 `schema.slice(limit)` 中 |
 | 重置后为什么不是空表单？ | `reset()` 回到表单项挂载时的初值（schema 默认值 / 首次绑定值），不是清空成 `undefined` |
 | `handleReset({ status: 1 })` 为什么表单里没变成 1？ | `obj` 只合并进 `reset` 事件的载荷，不写入表单；需要改值请用 `searchData.value.status = 1` |
 | 为什么 `search` 的 `data` 是 `undefined`？ | 只有 BaseForm 实例尚未挂载时才会出现（如极早期调用），正常点击查询都会携带深拷贝数据 |
@@ -367,7 +369,7 @@ const searchSchema = [
 	{ component: 'Input', formItemProp: { prop: 'staffCode', label: '工号' } },
 	{ component: 'Input', formItemProp: { prop: 'staffName', label: '姓名' } },
 	{
-		component: 'Select',
+		component: 'ElSelect',
 		formItemProp: { prop: 'status', label: '状态' },
 		componentProp: {
 			options: [

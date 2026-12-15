@@ -40,7 +40,7 @@ const schema: BaseFormSchema[] = [
 		componentProp: { placeholder: '请输入姓名', maxlength: 20 }
 	},
 	{
-		component: 'Select',
+		component: 'ElSelect',
 		formItemProp: { prop: 'status', label: '状态' },
 		componentProp: {
 			options: [
@@ -234,7 +234,7 @@ const deptDict: Record<string, Array<{ label: string; value: string }>> = {
 
 const schema: BaseFormSchema[] = [
 	{
-		component: 'Select',
+		component: 'ElSelect',
 		formItemProp: { prop: 'company', label: '公司' },
 		componentProp: {
 			options: [
@@ -250,7 +250,7 @@ const schema: BaseFormSchema[] = [
 			}
 		}
 	},
-	{ component: 'Select', formItemProp: { prop: 'dept', label: '部门' }, componentProp: { options: [] } }
+	{ component: 'ElSelect', formItemProp: { prop: 'dept', label: '部门' }, componentProp: { options: [] } }
 ]
 
 /** 只读详情：input 类控件绑定 readonly，其余控件加 readonly-block 屏蔽指针交互 */
@@ -311,7 +311,7 @@ interface BaseFormSchema {
 
 ### 组件白名单
 
-`component` 按 key 命中（`Select` / `SelectV2` / `RemoteSelect` / `Number` / `Money` 为组件库内置包装，其余为 Element Plus 组件）：
+`component` 按 key 命中（`ElSelect`（兼容 `Select`）/ `SelectV2` / `RemoteSelect` / `Number` / `Money` 为组件库内置包装，其余为 Element Plus 组件）：
 
 | key | 组件 | 备注 |
 | --- | --- | --- |
@@ -322,7 +322,7 @@ interface BaseFormSchema {
 | `RadioGroup` | `el-radio-group` | 选项用 `componentProp` 的 `el-radio` 子项或具名插槽传入 |
 | `CheckboxGroup` | `el-checkbox-group` | 选项用 `componentProp` 的 `el-checkbox` 子项或具名插槽传入 |
 | `Switch` | `el-switch` |  |
-| `Select` | 内置 Select 包装 | `componentProp.options` 传选项，支持 `labelName` / `valueName`；选中额外抛 `select` 事件（多选回传对象数组，单选未命中回传 `undefined`） |
+| `ElSelect`（兼容 `Select`） | 内置 Select 包装 | `componentProp.options` 传选项，支持 `labelName` / `valueName`；`filterable` 默认 `true`；选项 `style` 原样透传到 `el-option`；选中额外抛 `select` 事件（多选回传对象数组，单选未命中回传 `undefined`） |
 | `DatePicker` | `el-date-picker` | `type` 含 `range` 的区间类型宽度固定 240px（仅短名 `DatePicker`） |
 | `TimeSelect` / `TimePicker` | `el-time-select` / `el-time-picker` |  |
 | `Rate` | `el-rate` |  |
@@ -334,10 +334,10 @@ interface BaseFormSchema {
 | `Transfer` | `el-transfer` |  |
 | `CheckTag` | `el-check-tag` |  |
 | `SelectV2` | 内置 SelectV2 包装 | 基于 `el-select-v2`，固定 `filterable` / `clearable` / `collapse-tags`，支持 `multiple` 与自定义 `labelName` / `valueName`；选中抛 `change` 事件 |
-| `RemoteSelect` | 内置远程搜索包装 | 基于 `el-select` 远程模式，500ms 防抖 + `trim`；接口返回兼容 `data` / `contents` / `data.contents`；关键字清空后选项恢复为 `options` 传入的回显项 |
+| `RemoteSelect` | 内置远程搜索包装 | 基于 `el-select` 远程模式，500ms 防抖 + `trim`；接口返回兼容 `data` / `contents` / `data.contents`；关键字清空后选项恢复为 `options` 传入的回显项；选项 `style` 原样透传到 `el-option` |
 | `Money` | 内置金额输入 | 过滤非法字符、只保留一个小数点，失焦按 `precision` 补齐小数位 |
 
-Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePicker`、`ElRadioGroup` 等），与短名指向同一实现。内置包装（`Number` / `Money` / `Select` / `SelectV2` / `RemoteSelect`）**不生成** `El` 前缀别名，`ElSelect` / `ElRemoteSelect` 等写法不会命中。
+Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePicker`、`ElRadioGroup` 等），与短名指向同一实现。内置包装中 `ElSelect`（推荐）与 `Select` 同时可用且指向同一实现；其余内置包装（`Number` / `Money` / `SelectV2` / `RemoteSelect`）**不生成** `El` 前缀别名，`ElRemoteSelect` 等写法不会命中。
 
 需要父容器才能工作的子项（`Radio` / `Checkbox` / `Option` / `OptionGroup` / `Button` / `ButtonGroup` 等）已从白名单移除：它们不能独立作为表单项，请改用对应的 `*Group` 控件 + `componentProp` 子项或具名插槽。`component` 写了未收录的 key 时，该项回退渲染为 `el-input`，并在开发期对该 key 告警一次（同一 key 不重复刷屏）。
 
@@ -347,9 +347,9 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 
 | 包装 | 关键参数 | 事件 | 说明 |
 | --- | --- | --- | --- |
-| `Select` | `options`、`labelName`、`valueName`、`multiple`、`filterable`、`clearable`（默认 `true`）、`placeholder`、`disabled` | `select(value, selected)` | 选项按 `labelName` / `valueName` 映射，选项上的 `disabled: true` 禁用该项；`value-key` 取 `valueName` |
+| `ElSelect`（兼容 `Select`） | `options`、`labelName`、`valueName`、`multiple`、`filterable`（默认 `true`）、`clearable`（默认 `true`）、`placeholder`、`disabled` | `select(value, selected)` | 选项按 `labelName` / `valueName` 映射，选项上的 `disabled: true` 禁用该项；`value-key` 取 `valueName`；选项 `style` 原样透传到 `el-option` |
 | `SelectV2` | `options`、`labelName`、`valueName`、`multiple`、`placeholder`、`disabled` | `change(value, selected)` | 适合大列表虚拟滚动；固定开启 `filterable` / `clearable` / `collapse-tags`（含折叠 tooltip） |
-| `RemoteSelect` | `api`（必填）、`params`、`searchKey`（默认 `'keyword'`）、`options`（回显项）、`labelName`、`valueName`、`multiple`、`placeholder`、`disabled` | `change(value, selected)` | v-model 存选项 value；`params` 与关键字合并后传给 `api`，分页参数由调用方放在 `params` 中；多选时已选项有内部缓存，换关键字/清空后标签不丢，`change` 的 `selected` 包含历史已选项 |
+| `RemoteSelect` | `api`（必填）、`params`、`searchKey`（默认 `'keyword'`）、`options`（回显项）、`labelName`、`valueName`、`multiple`、`placeholder`、`disabled` | `change(value, selected)` | v-model 存选项 value；`params` 与关键字合并后传给 `api`，分页参数由调用方放在 `params` 中；多选时已选项有内部缓存，换关键字/清空后标签不丢，`change` 的 `selected` 包含历史已选项；选项 `style` 原样透传到 `el-option` |
 | `Money` | `precision`（默认 `2`）、`placeholder` | — | v-model 固定回传字符串；过滤非法字符并在失焦时补齐小数位 |
 
 其余控件（`el-*` 与 `Number`）的 `componentProp` 直接透传对应组件属性，例如 `Input` 的 `maxlength`、`DatePicker` 的 `type` / `valueFormat`、`Tree` 的 `data` / `props`。
@@ -445,7 +445,7 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 
 - 字符串控件值在**失焦时**裁掉首尾空格（还原 Vue2 的 `v-model.trim` 行为）；输入过程中不裁剪，中间空格与 textarea 换行可正常输入；
 - 默认控件均会传入 `clearable`（默认 `true`），`componentProp.clearable` 显式设置时以它为准；
-- `SelectV2` / `RemoteSelect` 的选项 label 会转成字符串，`Select` 不做 String 转换；三者的 `disabled` 都转成布尔值；
+- `SelectV2` / `RemoteSelect` 的选项 label 会转成字符串，`ElSelect`（兼容 `Select`）不做 String 转换；三者的 `disabled` 都转成布尔值；
 - `Number`（BaseInputNumber）v-model 回传字符串，提交前请自行 `Number()`；`Money` 同样固定回传字符串。
 
 ## 常见问题（FAQ）
@@ -458,7 +458,7 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 | `readonly` 下输入框还能聚焦、能选中文字？ | input 类控件用的是原生 `readonly` 语义（可聚焦不可编辑）；需要完全不可交互请改用 `disabled` |
 | 为什么 `readonly` 下 Select 完全点不动，但键盘仍可能操作？ | 非 input 控件用 `readonly-block` 屏蔽指针交互，没有禁用键盘；完全禁用请用 `disabled` |
 | `component` 写 `Radio` / `Button` 为什么不渲染？ | 这类需要父容器的子项已从白名单移除；请用 `RadioGroup` / `CheckboxGroup` + `componentProp` 子项或具名插槽 |
-| 为什么 `ElSelect` / `ElRemoteSelect` 无效？ | `El` 前缀别名只为真实 Element Plus 字段组件生成；内置包装请用 `Select` / `RemoteSelect` |
+| 为什么 `ElRemoteSelect` 无效？ | `El` 前缀别名只为真实 Element Plus 字段组件生成（`ElSelect` 与 `Select` 均支持）；内置包装 `RemoteSelect` / `SelectV2` 不支持 `El` 前缀 |
 | `removeSchema` 后为什么提交数据里还有该字段？ | `removeSchema` 只移除表单项，不删除 `formData` 中的键值；需要时用 `setValues` 覆盖 |
 | `validate` 与 `validateSafe` 怎么选？ | 需要数据用 `validate`（不通过会 reject）；查询前只关心是否通过用 `validateSafe`（不 reject） |
 | 插槽里改了值，表单数据为什么没同步？ | 插槽不自动双向绑定，需要在插槽内写回 `v-model` 绑定对象或调用 `setValues` |
@@ -488,7 +488,7 @@ const formSchema = [
 		componentProp: { placeholder: '请输入姓名', maxlength: 20 }
 	},
 	{
-		component: 'Select',
+		component: 'ElSelect',
 		formItemProp: { prop: 'status', label: '状态' },
 		componentProp: {
 			options: [
@@ -570,7 +570,7 @@ const linkageDeptDict: Record<string, Array<{ label: string; value: string }>> =
 }
 const linkageSchema = [
 	{
-		component: 'Select',
+		component: 'ElSelect',
 		formItemProp: { prop: 'company', label: '公司' },
 		componentProp: {
 			options: [
@@ -588,7 +588,7 @@ const linkageSchema = [
 			}
 		}
 	},
-	{ component: 'Select', formItemProp: { prop: 'dept', label: '部门' }, componentProp: { options: [] } }
+	{ component: 'ElSelect', formItemProp: { prop: 'dept', label: '部门' }, componentProp: { options: [] } }
 ]
 const linkageFormText = computed(() => JSON.stringify(linkageFormData.value))
 </script>

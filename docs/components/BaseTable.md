@@ -36,7 +36,7 @@
 				</el-button>
 			</template>
 		</BaseTable>
-		<div class="demo-tip">已选 {{ selectionCount }} 行；工具栏可刷新数据，右侧「设置显示列」可调整列显隐。</div>
+		<div class="demo-tip">已选 {{ selectionCount }} 行；工具栏可刷新数据，末尾「设置显示列」可调整列显隐。</div>
 	</div>
 </ClientOnly>
 
@@ -261,7 +261,7 @@ const total = ref(0)
 
 ## Props
 
-共 24 个 props。
+共 25 个 props。
 
 | 属性名 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -269,11 +269,12 @@ const total = ref(0)
 | data | `unknown[]` | `[]` | 静态数据源；**仅在不传 `api` 时**生效（深度监听并即时同步列表） |
 | modelValue | `unknown[]` | `undefined` | `v-model`：外部列表注入，列表变化时通过 `update:modelValue` 回写（接口结果也会回写） |
 | api | `(params) => Promise<unknown>` | `undefined` | 列表接口；不传时无分页，仅展示 `data`，`getList` 不会发起请求 |
+| formatterData | `(list: unknown[]) => unknown[]` | `null` | 列表结果转换函数：接口返回的列表经此函数转换后再展示 / 回写（仅传 `api` 时生效，静态 `data` 不经过） |
 | params | `Record<string, unknown>` | `{}` | 查询固定参数，与分页参数合并后传给 `api` |
-| dataPath | `string` | `'resultData'` | 响应中列表数据的路径，支持 `a.b.c`；取不到或非数组时列表置 `[]` |
-| totalPath | `string` | `'total'` | 响应中总条数的路径，支持 `a.b.c`；非数字时总数置 `0` |
-| pageNoKey | `string` | `'pageNum'` | 页码参数名 |
-| pageSizeKey | `string` | `'pageSize'` | 每页条数参数名 |
+| dataPath | `string` | 全局配置，缺省 `'resultData'` | 响应中列表数据的路径，支持 `a.b.c`；取不到或非数组时列表置 `[]` |
+| totalPath | `string` | 全局配置，缺省 `'total'` | 响应中总条数的路径，支持 `a.b.c`；非数字时总数置 `0` |
+| pageNoKey | `string` | 全局配置，缺省 `'pageNum'` | 页码参数名 |
+| pageSizeKey | `string` | 全局配置，缺省 `'pageSize'` | 每页条数参数名 |
 | pageSize | `number` | `20` | 初始每页条数；变化时同步内部条数，`refresh` / `reset` 时回归此值 |
 | pageSizes | `number[]` | `[10, 20, 30, 50, 100]` | 每页条数可选项 |
 | debounceWait | `number` | `0` | 取数防抖毫秒数；`0` 关闭（调用即请求）；`> 0` 时立即置加载态、请求按静默窗口收敛 |
@@ -285,7 +286,7 @@ const total = ref(0)
 | selectionMode | `'multiple' \| 'single'` | `'multiple'` | 选择模式；`single` 只保留最后一次勾选的行，并隐藏表头全选框 |
 | stripe | `boolean` | `true` | 斑马纹 |
 | rowHover | `boolean` | `true` | 行悬停高亮；关闭后覆盖 el-table 默认 hover 背景 |
-| highlightCurrent | `boolean` | `false` | 点击行高亮（`highlight-current-row`） |
+| highlightCurrent | `boolean` | `true` | 点击行高亮（`highlight-current-row`） |
 | showColumnsSetting | `boolean` | `false` | 是否展示「设置显示列」入口；还需 `setting.simple` / `setting.default` 至少一项非空 |
 | setting | `{ simple?: string[]; default?: string[]; id?: string }` | `{}` | 列显隐预设：`default` 为默认显示；`simple` 为最简预设（锁定不可取消）；未提供 `simple` 时 `default` 中的列同样会被锁定；`id` 是可选的缓存标识后缀（未传 `storageKey` 时生效） |
 | storageKey | `string` | `''` | 外部列设置 localStorage 键：传入时直接作为缓存键（兼容旧用法）；未传时按原宿主规则生成 `${userCode}_${route.path}${setting.id ? '_' + setting.id : ''}`（`userCode` 取自 `sessionStorage.system-userInfo`）；`userCode` 与路由均不可用时为空键、不持久化 |
@@ -308,7 +309,7 @@ const total = ref(0)
 
 | 插槽名 | 作用域 | 说明 |
 | --- | --- | --- |
-| toolbar | — | 表格上方工具栏（左侧自定义操作区）；开启列设置时右侧追加「设置显示列」按钮；两者都没有时整个工具栏不渲染 |
+| toolbar | — | 表格上方工具栏（左侧自定义操作区）；开启列设置时在自定义操作区之后追加「设置显示列」按钮（左侧最后一个）；两者都没有时整个工具栏不渲染 |
 | `[column.prop]` | `{ scope, row, index }` | 与列 `prop` 同名的具名插槽，自定义该列单元格；`scope` 为 el-table-column 的作用域（含 `row` / `column` / `$index`） |
 
 > 空态固定为 `BaseEmpty`（「暂无数据」），没有对外空态插槽；表头不支持插槽自定义，请使用列配置的 `headerRender`。
@@ -372,6 +373,26 @@ const total = ref(0)
 - 每页条数变化 → 回到第 1 页请求；翻页 → 按新页码请求；
 - 通过分页切换的条数只改内部状态，不会回写 `pageSize`；`pageSize` 变化时会同步内部条数，`refresh` / `reset` 时回归最新的 `pageSize`；
 - 响应按 `dataPath` 取列表（取不到置 `[]`）、按 `totalPath` 取总数（非数字置 `0`）；路径传空串时直接取响应本身；
+- `dataPath` / `totalPath` / `pageNoKey` / `pageSizeKey` 支持全局统一配置，优先级：组件 props > 全局配置 > 默认值：
+
+```ts
+// main.ts：通过 install options 统一配置（也可后续调用 setBaseTableConfig 增量更新）
+app.use(BaseComponentsVue3, {
+	adapters,
+	table: {
+		dataPath: 'data.records',
+		totalPath: 'data.total',
+		pageNoKey: 'pageIndex',
+		pageSizeKey: 'limit'
+	}
+})
+// 或
+import { setBaseTableConfig } from 'hr-base-components-vue3'
+setBaseTableConfig({ pageNoKey: 'pageIndex', pageSizeKey: 'limit' })
+// 单个表格单独配置：直接传组件 props 即可覆盖全局配置
+// <BaseTable :data-path="'data.records'" :total-path="'data.total'" page-no-key="pageIndex" page-size-key="limit" />
+```
+
 - 每次请求自增序号，快速翻页 / 重复查询时丢弃过期响应，旧结果不会覆盖新数据；
 - 接口同步抛错与 Promise 拒绝都只 `console.error`（页面可在接口层自行提示并 reject，组件兜底消费避免 unhandled rejection）；失败不会更新总数。
 
@@ -404,6 +425,7 @@ const total = ref(0)
 ### 空态、高度与样式
 
 - 空态固定渲染 `BaseEmpty`（默认「暂无数据」）；
+- 工具栏独立渲染为白底操作条（`.BaseTableAction`：`padding: 10px 16px`、`margin-bottom: 10px`、`gap: 8px`，背景 `#ffffff`）；无 `toolbar` 插槽且未开启列设置入口时不渲染；开启列设置时「设置显示列」按钮位于自定义操作区之后（不再右对齐，间距由 `gap: 8px` 与按钮自身样式共同提供）；
 - `autoHeight` 为 `false`（默认）时根表格加 `flex: 1`，需外层为有确定高度的 flex 容器（如 `BasePage`）才能撑满；显式固定高度时传 `auto-height`；内部 `el-table` 默认 `height="100%"`，父容器必须有确定高度；
 - `stripe` 默认 `true`；`rowHover` 关闭时同时覆盖 CSS `:hover` 与 `hover-row` 类，斑马纹行保留原底色；
 - 主题色跟随 Element Plus 变量（`--el-bg-color` / `--el-fill-color-lighter` / `--el-color-danger`），接入暗色或品牌主题无需改组件。
