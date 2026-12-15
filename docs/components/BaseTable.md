@@ -199,7 +199,7 @@ const columns = [
 
 ### 自定义分页参数 + 嵌套响应路径 + 列显隐缓存
 
-后端分页参数名、响应结构不统一时，用 `pageNoKey` / `pageSizeKey` / `dataPath` / `totalPath` 适配；开启 `showColumnsSetting` 并传入 `setting` 与 `storageKey` 后，列显隐按页面缓存。
+后端分页参数名、响应结构不统一时，用 `pageNoKey` / `pageSizeKey` / `dataPath` / `totalPath` 适配；开启 `showColumnsSetting` 并传入 `setting` 后，列显隐按页面持久化（传 `storageKey` 时直接作为缓存键，未传时按原宿主规则由 `userCode + 路由 + setting.id` 自动生成）。
 
 <ClientOnly>
 	<div class="demo-block">
@@ -287,8 +287,8 @@ const total = ref(0)
 | rowHover | `boolean` | `true` | 行悬停高亮；关闭后覆盖 el-table 默认 hover 背景 |
 | highlightCurrent | `boolean` | `false` | 点击行高亮（`highlight-current-row`） |
 | showColumnsSetting | `boolean` | `false` | 是否展示「设置显示列」入口；还需 `setting.simple` / `setting.default` 至少一项非空 |
-| setting | `{ simple?: string[]; default?: string[] }` | `{}` | 列显隐预设：`default` 为默认显示；`simple` 为最简预设（锁定不可取消）；未提供 `simple` 时 `default` 中的列同样会被锁定 |
-| storageKey | `string` | `''` | 列设置 localStorage 键，完全由调用方决定；为空时不持久化 |
+| setting | `{ simple?: string[]; default?: string[]; id?: string }` | `{}` | 列显隐预设：`default` 为默认显示；`simple` 为最简预设（锁定不可取消）；未提供 `simple` 时 `default` 中的列同样会被锁定；`id` 是可选的缓存标识后缀（未传 `storageKey` 时生效） |
+| storageKey | `string` | `''` | 外部列设置 localStorage 键：传入时直接作为缓存键（兼容旧用法）；未传时按原宿主规则生成 `${userCode}_${route.path}${setting.id ? '_' + setting.id : ''}`（`userCode` 取自 `sessionStorage.system-userInfo`）；`userCode` 与路由均不可用时为空键、不持久化 |
 
 其余属性（如 `row-class-name`、`default-sort`、`span-method`）经 `$attrs` 透传给内部 `el-table`。
 
@@ -395,11 +395,11 @@ const total = ref(0)
 - 入口条件：`showColumnsSetting` 为 `true`，且 `setting.simple` / `setting.default` 至少一项非空；两者都没有时按钮不渲染（`all` 预设由当前列自动生成，不能单独开启入口）；
 - 抽屉内容：按列树勾选显示列（多级表头保留层级、分组列不可单独隐藏），提供「最简 / 默认 / 全部」预设快捷切换；
 - 预设语义：`default` 为默认显示的叶子列（缺省时全部显示）；锁定列来源为 `simple`，`simple` 为空时改取 `default`（即只传 `default` 时这些列也不可取消）；锁定列同时写入 `hidden=false`、`disabled=true`、`noSetColumn=true`；
-- 缓存键：完全由调用方传入 `storageKey`（组件不拼 userCode / 路由等业务键）；为空时不持久化；
+- 缓存键：外部传入 `storageKey` 时直接使用该键（兼容旧用法，此时忽略 `setting.id`）；未传时按原宿主规则生成 `${userCode}_${route.path}${setting.id ? '_' + setting.id : ''}`（`userCode` 取自 `sessionStorage.getItem('system-userInfo')`，`route.path` 取自当前路由，传入 `setting.id` 时追加为后缀）；`userCode` 与当前路由均不可用时键为空，不持久化；
 - 读取净化：只接受「`prop` 为非空字符串 + `hidden` 为布尔」的缓存项，未知列、字符串 `"true"`、数字、`null` 等脏数据一律丢弃，最坏情况回落预设，不影响渲染；
 - 列结构校验：按列 `prop` 序列（含子列、顺序敏感）比较缓存与当前列，列增删改后缓存失效并回落预设，同时覆盖旧缓存，避免新列被旧缓存隐藏；
 - 缓存只用于恢复显隐标记，列定义始终取当前 `columns`（JSON 缓存不带 `render` / `formatter` 等函数）；写入失败（隐私模式、配额超限）仅告警，不影响本次显隐；
-- 未传 `storageKey` 时，抽屉确认结果只在本次生效：`columns` / `setting` / `showColumnsSetting` / `storageKey` 任一变化都会按预设重算并覆盖手动勾选。
+- `columns` / `setting` / `showColumnsSetting` / 解析后的缓存键任一变化都会按预设重算（有可用缓存时恢复显隐），覆盖之前的手动勾选结果。
 
 ### 空态、高度与样式
 
@@ -417,7 +417,7 @@ const total = ref(0)
 | 单选模式监听 `selection-change` 为什么拿到两行？ | 该事件经 `$attrs` 透传自 `el-table`，单选时内部取消旧行发生在派发之后，负载存在中间态/过期值；请监听 `select` |
 | 开启了 `showColumnsSetting`，为什么没有「设置显示列」按钮？ | 还需提供 `setting.simple` 或 `setting.default`；两者都为空时没有可切换的预设 |
 | 只配了 `setting.default`，为什么这些列在面板里无法取消？ | 未提供 `simple` 时锁定列会改取 `default`，这些列被锁定为始终显示；如需只锁定少量列，请提供一个非空的 `simple` 预设，锁定范围就只取 `simple` |
-| 列设置确认后刷新页面又恢复了？ | 未传 `storageKey`（不持久化），或列结构发生变化导致缓存按 `prop` 序列校验失效并回落预设 |
+| 列设置确认后刷新页面又恢复了？ | 列结构发生变化导致缓存按 `prop` 序列校验失效并回落预设；或外部传入的 `storageKey` 与确认时不一致（未传 `storageKey` 时检查 `sessionStorage.system-userInfo` 的 `userCode` 与当前路由） |
 | 缓存被写坏会导致表格渲染失败吗？ | 不会；读取时按白名单净化，解析失败或类型不符时按无缓存处理并回落预设 |
 | `slot: true` 的列为什么是空白？ | 声明了 `slot` 但没有提供同名列插槽时，单元格内容为空；请补齐 `<template #propName>` |
 | 行没有 `id` 或 `id` 重复，勾选错乱怎么办？ | 传业务唯一字段给 `rowKey`；确实无主键时传空串（按对象引用识别行） |
