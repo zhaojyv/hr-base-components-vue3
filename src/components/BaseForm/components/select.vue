@@ -27,6 +27,7 @@
 			:label="item.label"
 			:value="item.value"
 			:disabled="item.disabled"
+			:style="item.style"
 		></el-option>
 	</el-select>
 </template>
@@ -70,7 +71,7 @@ const props = defineProps({
 	/** 是否可搜索 */
 	filterable: {
 		type: Boolean,
-		default: false
+		default: true
 	},
 	/** 未选择时的占位文案 */
 	placeholder: {
@@ -102,12 +103,13 @@ watch(
 	{ immediate: true }
 )
 
-/** 选项渲染数据：label / disabled 收窄为控件可用类型，value 原样透传 */
+/** 选项渲染数据：label / disabled 收窄为控件可用类型，value 原样透传，style 透传用于已作废置灰等样式 */
 const optionList = computed(() =>
 	props.options.map((item) => ({
 		value: item[props.valueName],
 		label: item[props.labelName] as string | number,
-		disabled: Boolean(item.disabled)
+		disabled: Boolean(item.disabled),
+		style: item.style as Record<string, string> | string | undefined
 	}))
 )
 

@@ -4,12 +4,12 @@
 
 import type { App } from 'vue'
 import { components } from './components'
-import { setBaseAdapters } from './config'
+import { setBaseAdapters, setBaseTableConfig } from './config'
 import { setTheme, DEFAULT_THEME_COLOR } from './utils/theme'
 import type { BaseComponentsOptions } from './types/adapters'
 
 export * from './types/adapters'
-export { setBaseAdapters } from './config'
+export { setBaseAdapters, setBaseTableConfig } from './config'
 export { setTheme, DEFAULT_THEME_COLOR } from './utils/theme'
 export { hexToRgb, rgbToHex, getLightColor, getDarkColor } from './utils/color'
 export * from './components'
@@ -24,7 +24,7 @@ export type { UnitOption } from './components/BaseUnitSearch/types'
 /**
  * Vue 插件安装：注入适配器并全局注册全部 Base 组件
  * @param app Vue 应用实例
- * @param options 安装选项（全局适配器）
+ * @param options 安装选项（全局适配器 / BaseTable 分页配置）
  */
 const install = (app: App, options?: BaseComponentsOptions): void => {
 	if (!app || typeof app.component !== 'function') {
@@ -33,6 +33,9 @@ const install = (app: App, options?: BaseComponentsOptions): void => {
 	}
 	if (options?.adapters) {
 		setBaseAdapters(options.adapters)
+	}
+	if (options?.table) {
+		setBaseTableConfig(options.table)
 	}
 	// 默认应用库主题色（#9547ec），可通过 options.themeColor 或后续 setTheme 覆盖
 	setTheme(options?.themeColor || DEFAULT_THEME_COLOR)

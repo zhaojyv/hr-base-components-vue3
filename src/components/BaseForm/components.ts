@@ -98,10 +98,12 @@ const elementComponents: Record<string, Component> = {
 	CheckTag
 }
 
-/** 组件库自有包装：命名与 Element Plus 无关，不生成 El 前缀别名 */
+/** 组件库自有包装：ElSelect 为推荐写法手动注册（与 Select 同实现），其余不生成 El 前缀别名 */
 const customComponents: Record<string, Component> = {
 	Number: BaseInputNumber,
 	Money,
+	/** 推荐写法 ElSelect（与 Element Plus 命名一致）；保留 Select 兼容存量配置 */
+	ElSelect: Select,
 	Select,
 	SelectV2,
 	RemoteSelect
@@ -109,12 +111,12 @@ const customComponents: Record<string, Component> = {
 
 /**
  * 组件白名单：schema 中的 component 字段按 key 命中。
- * 命中时渲染对应控件；未命中时 formItem 渲染为空（不兜底 el-input，且会触发 Vue 开发期告警）；
- * component 缺省（未配置）时才回落 el-input
+ * 命中时渲染对应控件；未命中时开发期对该 key 告警一次（同一 key 不重复刷屏）并回退 el-input；
+ * component 缺省（未配置）时同样回落 el-input
  */
 const components: Record<string, Component> = { ...elementComponents, ...customComponents }
 
-// El 前缀别名只为真实 Element Plus 字段组件生成；自有包装不生成（避免出现 ElSelect / ElRemoteSelect 等假别名）
+// El 前缀别名只为真实 Element Plus 字段组件生成；自有包装不生成（ElSelect 在 customComponents 中手动注册，与 Select 指向同一实现）
 Object.keys(elementComponents).forEach((key) => {
 	const alias = `El${key}`
 	if (!components[alias]) components[alias] = elementComponents[key]

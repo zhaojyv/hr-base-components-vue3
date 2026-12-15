@@ -21,7 +21,7 @@ defineOptions({ name: 'BaseAction' })
 <style lang="scss" scoped>
 .BaseAction {
 	padding: 10px 16px;
-	background: var(--el-bg-color);
+	background: #ffffff;
 	display: inline-flex;
 	align-items: center;
 	flex-wrap: wrap;

@@ -51,10 +51,24 @@ export interface BaseAdapters {
 	}>
 }
 
+/** BaseTable 分页适配配置：不同项目分页参数名 / 响应结构不同时统一配置 */
+export interface BaseTableConfig {
+	/** 响应中列表数据的路径，支持 a.b.c，缺省 resultData */
+	dataPath: string
+	/** 响应中总条数的路径，支持 a.b.c，缺省 total */
+	totalPath: string
+	/** 页码参数名，缺省 pageNum */
+	pageNoKey: string
+	/** 每页条数参数名，缺省 pageSize */
+	pageSizeKey: string
+}
+
 /** 插件安装选项 */
 export interface BaseComponentsOptions {
 	/** 全局适配器配置 */
 	adapters?: Partial<BaseAdapters>
+	/** BaseTable 全局分页配置（组件 props 优先） */
+	table?: Partial<BaseTableConfig>
 	/** 主题主色（缺省 #9547ec）；安装时写入 Element Plus 主色变量，也可后续调用 setTheme 覆盖 */
 	themeColor?: string
 }

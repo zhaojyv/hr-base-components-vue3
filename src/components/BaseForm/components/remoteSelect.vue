@@ -27,6 +27,7 @@
 			:label="item.label"
 			:value="item.value"
 			:disabled="item.disabled"
+			:style="item.style"
 		/>
 	</el-select>
 </template>
@@ -95,16 +96,16 @@ const emit = defineEmits<{
 }>()
 
 const loading = ref(false)
-const options = ref<Array<Record<string, unknown>>>([])
+const innerOptions = ref<Array<Record<string, unknown>>>([])
 /**
- * 已选选项缓存：远程结果替换 options 后，仍处于选中状态但不在新结果中的选项从这里补回，
+ * 已选选项缓存：远程结果替换内部选项后，仍处于选中状态但不在新结果中的选项从这里补回，
  * 保证多选标签与 change 回传对象不丢 label（搜索其他关键字后旧选项只剩值）
  */
 const selectedCache = ref<Array<Record<string, unknown>>>([])
 
-// 选项渲染数据：label / disabled 收窄为控件可用类型，value 原样透传
+// 选项渲染数据：label / disabled 收窄为控件可用类型，value / style 原样透传（style 用于外部自定义样式，如已作废置灰）
 const optionList = computed(() => {
-	const list = [...options.value]
+	const list = [...innerOptions.value]
 	if (props.multiple && selectedCache.value.length) {
 		const extras = selectedCache.value.filter(
 			(cached) => !list.some((item) => item[props.valueName] === cached[props.valueName])
@@ -114,7 +115,8 @@ const optionList = computed(() => {
 	return list.map((item) => ({
 		value: item[props.valueName],
 		label: String(item[props.labelName] ?? ''),
-		disabled: Boolean(item.disabled)
+		disabled: Boolean(item.disabled),
+		style: item.style as Record<string, string> | string | undefined
 	}))
 })
 
@@ -132,7 +134,7 @@ onBeforeUnmount(() => {
 watch(
 	() => props.options,
 	(val) => {
-		options.value = [...(val || [])]
+		innerOptions.value = [...(val || [])]
 	},
 	{ immediate: true, deep: true }
 )
@@ -173,7 +175,7 @@ function handleSearch(query: string): void {
 	// 关键字清空：复位加载态并丢弃在途响应；选项恢复为初始回显（不清空，避免编辑态文案丢失）
 	if (!keyword) {
 		searchSeq++
-		options.value = [...(props.options || [])]
+		innerOptions.value = [...(props.options || [])]
 		loading.value = false
 		return
 	}
@@ -188,20 +190,20 @@ function handleSearch(query: string): void {
 		// 接口同步抛错（非 Promise 拒绝）：按查询失败分支复位，避免 loading 卡死
 		console.error('[BaseForm RemoteSelect] 查询失败', error)
 		ElMessage.error((error as { message?: string })?.message || '查询失败')
-		options.value = []
+		innerOptions.value = []
 		loading.value = false
 		return
 	}
 	request
 		.then((response) => {
 			if (seq !== searchSeq) return
-			options.value = extractOptions(response)
+			innerOptions.value = extractOptions(response)
 		})
 		.catch((error: { message?: string }) => {
 			if (seq !== searchSeq) return
 			console.error('[BaseForm RemoteSelect] 查询失败', error)
 			ElMessage.error(error?.message || '查询失败')
-			options.value = []
+			innerOptions.value = []
 		})
 		.finally(() => {
 			if (seq === searchSeq) loading.value = false
@@ -218,7 +220,7 @@ function handleUpdate(val: unknown): void {
  */
 function handleChange(val: unknown): void {
 	// 命中范围：本次结果 + 历史已选缓存（多选时历史项不在当前结果里也能回传完整对象）
-	const known = [...options.value, ...selectedCache.value]
+	const known = [...innerOptions.value, ...selectedCache.value]
 	if (props.multiple) {
 		const selected = (Array.isArray(val) ? val : []).map((value) =>
 			known.find((item) => item[props.valueName] === value)

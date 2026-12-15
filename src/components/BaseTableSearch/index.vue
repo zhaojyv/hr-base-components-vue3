@@ -2,8 +2,8 @@
  * @Author       : 赵景宇 zhaojy@linker.net
  * @Date         : 2022-11-23 10:58:05
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-11 09:40:00
- * @FilePath     : /work-attendance-web/src/components/BaseTableSearch/index.vue
+ * @LastEditTime : 2026-12-15 14:52:13
+ * @FilePath     : /hr-base-components-vue3/src/components/BaseTableSearch/index.vue
  * @Description  : 表格搜索组件（Vue3 script setup 重构版）
  *
 -->
@@ -20,6 +20,7 @@
 			:disabled="disabled"
 			:label-width="inlineValue ? '' : labelWidth"
 			:inline="inlineValue"
+			:inline-width="inlineWidth"
 			:schema="formSchema"
 			:limit="limit"
 			:col="col"
@@ -46,9 +47,9 @@
 				<template v-if="!showMoreSearch">
 					<span class="expand-text">
 						展开
-						<!-- 折叠区已有非默认值时提示数量（显示在「展开」右上角） -->
+						<!-- 折叠区有值时提示数量（显示在「展开」右上角） -->
 						<span
-							v-if="hiddenDirtyCount > 0"
+							v-if="showHiddenDirtyBadge && hiddenDirtyCount > 0"
 							class="hidden-dirty-badge"
 						>
 							{{ hiddenDirtyCount }}
@@ -90,6 +91,7 @@ import type { FormRules } from 'element-plus'
 import BaseForm from '../BaseForm/index.vue'
 import type { BaseFormSchema } from '../BaseForm/components'
 import type { SearchSchemaItem } from '../../types/business'
+import { useSearchCollapse } from './useSearchCollapse'
 
 defineOptions({ name: 'BaseTableSearch', inheritAttrs: false })
 
@@ -112,7 +114,7 @@ const props = defineProps({
 	},
 	labelWidth: {
 		type: String,
-		default: '100px'
+		default: '120px'
 	},
 	isCol: {
 		type: [Boolean, String] as PropType<boolean | string>,
@@ -163,6 +165,16 @@ const props = defineProps({
 	rules: {
 		type: Object as PropType<FormRules>,
 		default: () => ({})
+	},
+	/** 行内模式下控件宽度：数字按 px 处理，字符串（如 '50%'）原样使用 */
+	inlineWidth: {
+		type: [String, Number] as PropType<string | number>,
+		default: 240
+	},
+	/** 是否显示折叠区脏值徽标（统计折叠区有值字段数），默认显示 */
+	showHiddenDirtyBadge: {
+		type: Boolean,
+		default: true
 	}
 })
 
@@ -181,8 +193,8 @@ const baseFormRef = ref<BaseFormInstance | null>(null)
 const formData = ref<Record<string, unknown>>({})
 /** BaseForm 栅格配置（与原组件保持一致） */
 const col = { xs: 24, sm: 12, md: 8, lg: 6 }
-const showMoreSearch = ref(false)
-const schemaList = ref<SearchSchemaItem[]>([])
+const { showMoreSearch, schemaList, hiddenDirtyCount, refreshSchemaList, expandAllItems, handleLimit } =
+	useSearchCollapse(props, formData)
 
 /** BaseForm 的 inline 为布尔 prop；沿用旧契约允许传字符串，'false' / 空串按 false 处理 */
 const inlineValue = computed<boolean>(() => {
@@ -227,46 +239,6 @@ watch(
 	{ immediate: true, deep: true }
 )
 
-watch(
-	() => props.showLimit,
-	() => {
-		refreshSchemaList()
-	},
-	{ immediate: true }
-)
-
-watch(
-	() => props.limit,
-	() => {
-		refreshSchemaList()
-	}
-)
-
-watch(
-	() => props.schema,
-	() => {
-		refreshSchemaList()
-	},
-	{ immediate: true, deep: true }
-)
-
-/** 按 limit 裁剪搜索项：超出时仅展示前 limit 项并显示展开按钮 */
-function refreshSchemaList(): void {
-	const schema = props.schema || []
-	if (props.showLimit && props.limit > 0) {
-		if (schema.length > props.limit) {
-			showMoreSearch.value = false
-			schemaList.value = schema.slice(0, props.limit)
-		} else {
-			showMoreSearch.value = true
-			schemaList.value = schema
-		}
-	} else {
-		showMoreSearch.value = true
-		schemaList.value = schema
-	}
-}
-
 /**
  * 查询：配置了 rules 时先校验，未通过则中止；随后抛出 BaseForm 当前数据
  */
@@ -309,54 +281,6 @@ function handleChange(val: Record<string, unknown>): void {
 	emit('update:modelValue', val)
 }
 
-/** 展开全部搜索项（查询前校验未渲染项时使用） */
-function expandAllItems(): void {
-	showMoreSearch.value = true
-	schemaList.value = props.schema
-}
-
-/** 展开 / 收起更多搜索项 */
-function handleLimit(): void {
-	if (showMoreSearch.value) {
-		showMoreSearch.value = false
-		schemaList.value = props.schema.slice(0, props.limit)
-	} else {
-		expandAllItems()
-	}
-}
-
-/** 值是否已填写：空串 / null / undefined / 空数组视为空，其余（含 0、false）视为已填 */
-function isFilledValue(val: unknown): boolean {
-	if (val === '' || val === null || val === undefined) return false
-	if (Array.isArray(val)) return val.length > 0
-	return true
-}
-
-/** 两个筛选项取值是否相同（数组按元素浅比较，覆盖多选字段） */
-function isSameValue(a: unknown, b: unknown): boolean {
-	if (Array.isArray(a) && Array.isArray(b)) {
-		return a.length === b.length && a.every((item, index) => item === b[index])
-	}
-	return a === b
-}
-
-/**
- * 折叠区（limit 之后的字段）已改动项数量：有值且与 schema 默认值不同才算改动
- * 基于 BaseForm 的 v-model 回写数据计算（formData 与表单实时同步），不依赖外部 useForm
- */
-const hiddenDirtyCount = computed(() => {
-	if (!props.showLimit || props.limit <= 0 || props.schema.length <= props.limit) return 0
-	return props.schema.slice(props.limit).filter((item) => {
-		const prop = item?.formItemProp?.prop
-		if (typeof prop !== 'string' || !prop) return false
-		const current = formData.value[prop]
-		if (!isFilledValue(current)) return false
-		const defaultValue = item.formItemProp?.value
-		// 默认值也是空值时，只要已填写就算改动
-		return isFilledValue(defaultValue) ? !isSameValue(current, defaultValue) : true
-	}).length
-})
-
 // 对外暴露方法名与 Vue2 版本保持一致（页面通过 $refs 调用）
 defineExpose({ handleSearch, handleReset, handleLimit, refreshSchemaList })
 </script>
@@ -374,7 +298,7 @@ defineExpose({ handleSearch, handleReset, handleLimit, refreshSchemaList })
 	display: inline-block;
 	margin-right: 6px;
 }
-/* 折叠区脏值角标：定位在「展开」文字右上角，避免额外占位影响按钮宽度 */
+/* 折叠区脏值徽标：定位在「展开」文字右上角，避免额外占位影响按钮宽度 */
 .hidden-dirty-badge {
 	position: absolute;
 	top: -5px;
