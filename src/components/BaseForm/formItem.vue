@@ -79,9 +79,6 @@ const emit = defineEmits<{
 /** 控件当前值 */
 const currentValue = computed<unknown>(() => props.modelValue)
 
-/** 日期区间控件固定宽度：Element Plus 区间选择器默认 360px，统一限制为 240px */
-const DATE_RANGE_WIDTH_PX = 240
-
 /**
  * 支持 readonly 的控件（input 类）：其余控件（Select / Switch / Rate / Tree 等）没有该语义，
  * 绑上去会退化成原生属性（如 div[readonly]），因此按 component 判断后再绑定
@@ -122,20 +119,16 @@ const readonlyAttr = computed<boolean | undefined>(() => {
 	return props.readonly && READONLY_COMPONENTS.has(key) ? true : undefined
 })
 
-/** 是否日期区间控件（DatePicker 的 daterange / datetimerange / monthrange 等区间类型） */
-const isDateRange = computed<boolean>(() => {
-	const componentProp = props.info?.componentProp
-	const type = componentProp?.type
-	return props.info?.component === 'DatePicker' && typeof type === 'string' && type.includes('range')
-})
+/** 行内控件默认宽度（schema 项与表单均未配置 inlineWidth 时兜底，与组件 prop 默认值一致） */
+const DEFAULT_INLINE_WIDTH = 200
 
-/** 控件宽度：日期区间固定 240px；行内模式传固定宽度（Element Plus 行内布局下 100% 会被压成内容宽度），非行内撑满 */
+/** 控件宽度：schema 项 inlineWidth 优先于表单级 inlineWidth，均未配置回落默认值；行内模式传固定宽度（Element Plus 行内布局下 100% 会被压成内容宽度），非行内撑满 */
 const controlStyle = computed<string>(() => {
-	if (isDateRange.value) return `width: ${DATE_RANGE_WIDTH_PX}px`
 	if (!props.inline) return 'width: 100%'
+	const own = props.info && (props.info.inlineWidth as string | number | undefined)
+	const width = own !== undefined ? own : props.inlineWidth !== undefined ? props.inlineWidth : DEFAULT_INLINE_WIDTH
 	// inlineWidth 仅数字时按 px 处理，字符串（如 '50%'、'12rem'）原样使用
-	const width = typeof props.inlineWidth === 'number' ? `${props.inlineWidth}px` : props.inlineWidth
-	return `width: ${width}`
+	return `width: ${typeof width === 'number' ? `${width}px` : width}`
 })
 
 /** 是否可清空：componentProp.clearable 显式设置时以它为准，否则默认 true */
