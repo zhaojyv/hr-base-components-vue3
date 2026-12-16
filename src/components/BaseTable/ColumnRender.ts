@@ -283,7 +283,11 @@ function renderColumn(column: TableColumnConfig, options: RenderOptions, key?: s
 			key,
 			align: column.align || 'center',
 			minWidth: column.minWidth || column.width || 100,
-			showOverflowTooltip: hasCustomContent ? false : showOverflowTooltip
+			// 溢出提示：除操作列（action / operate，避免截断按钮）外全部默认开启（含插槽/formatter 自定义内容列）；列级 showOverflowTooltip 显式配置优先
+			showOverflowTooltip:
+				column.showOverflowTooltip !== undefined
+					? Boolean(column.showOverflowTooltip)
+					: column.prop !== 'action' && column.prop !== 'operate' && showOverflowTooltip !== false
 		},
 		Object.keys(columnSlots).length ? columnSlots : undefined
 	)
