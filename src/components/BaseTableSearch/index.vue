@@ -267,12 +267,17 @@ async function handleSearch(): Promise<void> {
 }
 
 /**
- * 重置：重置 BaseForm 后抛出 reset 事件
+ * 重置：重置 BaseForm 并等待 v-model 回写冲刷完成后再抛出 reset 事件
+ * （宿主可在 @reset 中安全读取/覆盖绑定值，不会被延迟的初始值回写覆盖）
  * @param obj 额外合并进重置结果的参数
  */
-function handleReset(obj: Record<string, unknown> = {}): void {
+async function handleReset(obj: Record<string, unknown> = {}): Promise<void> {
 	baseFormRef.value?.reset()
-	const data = baseFormRef.value?.getFormData()
+	// BaseForm 重置后的 change → update:modelValue 在下一轮微任务才冲刷，先等 v-model 同步完成
+	await nextTick()
+	const data = baseFormRef.value?.getFormData() || {}
+	// 值未变化时 BaseForm 可能不触发 change，这里显式同步一次 v-model
+	emit('update:modelValue', data)
 	emit('reset', { ...data, ...obj })
 }
 
