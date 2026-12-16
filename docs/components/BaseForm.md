@@ -275,7 +275,7 @@ const readonly = ref(true)
 | readonly | `boolean` | `false` | 只读态：input 类控件绑定 `readonly`，其余控件追加 `readonly-block` 类，见「只读、禁用与行内」 |
 | inline | `boolean` | `false` | 行内表单：不渲染 `el-row` / `el-col`，`label-width` 传空 |
 | labelWidth | `string` | `'120px'` | 非行内模式的标签宽度；行内模式固定传空 |
-| inlineWidth | `string \| number` | `200` | 行内模式控件宽度：数字按 px 处理，字符串原样使用（如 `'50%'`、`'12rem'`） |
+| inlineWidth | `string \| number` | `200` | 行内模式控件宽度：数字按 px 处理，字符串原样使用（如 `'50%'`、`'12rem'`）；schema 项级 `inlineWidth` 优先于表单级 |
 | col | `Record<string, unknown>` | `{ xs: 24 }` | 表单级 `el-col` 栅格；单项 `item.col` 会整体覆盖，而不是与表单级合并 |
 | syncMode | `'merge' \| 'replace'` | `'merge'` | 外部数据同步模式：`merge` 只增改不删除（兼容存量）；`replace` 以外部对象为准，外部缺失的键会同步从表单数据中删除 |
 | isCol | `boolean \| string` | `false` | 声明但未参与渲染，兼容存量调用方 |
@@ -323,7 +323,7 @@ interface BaseFormSchema {
 | `CheckboxGroup` | `el-checkbox-group` | 选项用 `componentProp` 的 `el-checkbox` 子项或具名插槽传入 |
 | `Switch` | `el-switch` |  |
 | `ElSelect`（兼容 `Select`） | 内置 Select 包装 | `componentProp.options` 传选项，支持 `labelName` / `valueName`；`filterable` 默认 `true`；选项 `style` 原样透传到 `el-option`；选中额外抛 `select` 事件（多选回传对象数组，单选未命中回传 `undefined`） |
-| `DatePicker` | `el-date-picker` | `type` 含 `range` 的区间类型宽度固定 240px（仅短名 `DatePicker`） |
+| `DatePicker` | `el-date-picker` | 宽度同其他控件，由 schema 项 `inlineWidth` / 表单 `inlineWidth` 控制（区间类型不再固定 240px） |
 | `TimeSelect` / `TimePicker` | `el-time-select` / `el-time-picker` |  |
 | `Rate` | `el-rate` |  |
 | `Cascader` | `el-cascader` |  |
@@ -437,8 +437,8 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 
 ### 行内模式与尺寸
 
-- `inline: true` 时不渲染 `el-row` / `el-col`，`label-width` 传空，控件宽度取 `inlineWidth`（数字按 px，字符串原样），表单项之间保留 20px 间距（末项不留白）；
-- 非行内模式下控件宽度 `100%`；`DatePicker` 的区间类型（`type` 含 `range`）固定 240px，仅对短名 `DatePicker` 生效，使用 `ElDatePicker` 别名时不触发该宽度；
+- `inline: true` 时不渲染 `el-row` / `el-col`，`label-width` 传空，控件宽度取 schema 项 `inlineWidth`（优先）或表单 `inlineWidth`（数字按 px，字符串原样），两者均未配置时默认 `200px`，表单项之间保留 20px 间距（末项不留白）；
+- 非行内模式下控件宽度 `100%`；`DatePicker` 区间类型同样按上述 `inlineWidth` 规则控制宽度；
 - 行内模式的宽度样式只作用于默认控件，不作用于具名插槽内容。
 
 ### 值处理细节
@@ -464,7 +464,7 @@ Element Plus 字段组件额外支持 `El` 前缀别名（`ElInput`、`ElDatePic
 | 插槽里改了值，表单数据为什么没同步？ | 插槽不自动双向绑定，需要在插槽内写回 `v-model` 绑定对象或调用 `setValues` |
 | 为什么 `v-model` 收到的对象改了，表单没变化？ | 事件抛出的是深拷贝快照，父级改快照不会影响内部态 |
 | `hidden` 传函数为什么不生效？ | 内部按真值判断，函数会被当作 `true` 而永久隐藏，请传布尔值 |
-| 为什么日期区间宽度不是 240px？ | 宽度收窄只识别短名 `DatePicker` + `type` 含 `range`；`ElDatePicker` 别名不触发 |
+| 为什么日期区间宽度不是 240px？ | 控件宽度取 schema 项 `inlineWidth`（优先）或表单 `inlineWidth`，如 DatePicker 区间可在 schema 项设置 `inlineWidth: 360` |
 | 为什么控件输入的内容首尾空格被去掉了？ | 字符串值在**失焦时**统一 `trim`（输入过程不裁剪，中间空格与换行不受影响），与 Vue2 版 `v-model.trim` 行为一致 |
 | `component` 拼错会怎样？ | 该项回退渲染为 `el-input` 并在控制台对错误 key 告警一次，不再静默空白 |
 

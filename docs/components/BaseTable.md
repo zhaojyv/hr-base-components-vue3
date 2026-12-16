@@ -279,7 +279,7 @@ const total = ref(0)
 | pageSizes | `number[]` | `[10, 20, 30, 50, 100]` | 每页条数可选项 |
 | debounceWait | `number` | `0` | 取数防抖毫秒数；`0` 关闭（调用即请求）；`> 0` 时立即置加载态、请求按静默窗口收敛 |
 | emptyText | `string` | `'-'` | 单元格空值（`null` / `undefined` / `''`）占位文案 |
-| showOverflowTooltip | `boolean` | `true` | 列内容溢出省略；有自定义内容的列强制关闭（多级表头的分组列固定开启） |
+| showOverflowTooltip | `boolean` | `true` | 列内容溢出省略；列级 `showOverflowTooltip` 可单独覆盖；未配置时 `prop` 为 `action` / `operate` 的列关闭（避免截断按钮），其余列（含插槽/formatter 自定义内容列）沿用本配置；多级表头的分组列固定开启 |
 | autoHeight | `boolean` | `false` | 为 `false` 时表格带 `flex: 1`（配合 BasePage 撑满剩余高度）；为 `true` 时不加 |
 | rowKey | `string` | `'id'` | 行数据主键字段；行无唯一主键时传空串（按对象引用识别行） |
 | showSelection | `boolean` | `false` | 是否渲染多选列（宽 55、居中、`fixed="left"`） |
