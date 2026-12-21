@@ -32,22 +32,24 @@ function aggregateCssPlugin(): Plugin {
 				this.emitFile({ type: 'asset', fileName: 'style.css', source: cssSources.join('\n') })
 			}
 			// 组件 JS 自引用组件级 CSS：显式导入（非 resolver 场景）同样能带上样式。
-			// 以根入口的 import 为准，定位全部 SFC 包装 chunk（各组件包装文件后缀不一，如 index2/index3）。
-			const rootEntry = bundle['index.js']
-			if (rootEntry && rootEntry.type === 'chunk') {
-				const wrapperPaths = new Set(
-					[...rootEntry.code.matchAll(/from "\.\/components\/([^/"]+)\/([^/"]+)\.js"/g)].map(
-						(m) => `components/${m[1]}/${m[2]}.js`
-					)
-				)
-				for (const wrapperPath of wrapperPaths) {
-					const wrapper = bundle[wrapperPath]
-					if (wrapper && wrapper.type === 'chunk' && !wrapper.code.startsWith('import "./index.css"')) {
-						wrapper.code = 'import "./index.css";\n' + wrapper.code
-					}
-				}
-				console.log(`[inject-css] patched ${wrapperPaths.size} component wrappers`)
+			// 遍历全部 SFC 包装 chunk（facadeModuleId 为 .vue 本身，chunk 文件名可能带后缀如 index2/index3），
+			// 按相对 src 的同名 .css 产物注入 import，同时覆盖顶层组件与嵌套子组件（如 ImportResult、BasePreview/components）。
+			const srcRoot = path.resolve(import.meta.dirname, 'src').replace(/\\/g, '/')
+			let patched = 0
+			for (const [fileName, chunk] of Object.entries(bundle)) {
+				if (chunk.type !== 'chunk' || !chunk.facadeModuleId) continue
+				const normalizedFacade = chunk.facadeModuleId.replace(/\\/g, '/')
+				if (!normalizedFacade.endsWith('.vue')) continue
+				if (!normalizedFacade.startsWith(`${srcRoot}/`)) continue
+				const cssFile = normalizedFacade.slice(srcRoot.length + 1).replace(/\.vue$/, '.css')
+				if (!fileNames.has(cssFile)) continue
+				const relCss = path.posix.relative(path.posix.dirname(fileName), cssFile)
+				const importStmt = `import "${relCss.startsWith('.') ? relCss : `./${relCss}`}";`
+				if (chunk.code.includes(importStmt)) continue
+				chunk.code = `${importStmt}\n${chunk.code}`
+				patched += 1
 			}
+			console.log(`[inject-css] patched ${patched} component wrappers`)
 		}
 	}
 }
