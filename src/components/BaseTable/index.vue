@@ -2,8 +2,8 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2023-12-01 14:16:31
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-11 10:00:00
- * @FilePath     : /work-attendance-web/src/components/BaseTable/index.vue
+ * @LastEditTime : 2026-12-17 09:40:39
+ * @FilePath     : /hr-base-components-vue3/src/components/BaseTable/index.vue
  * @Description  : 自定义表格（Vue3 script setup 重构版，列渲染抽离为 ColumnRender.ts，
  *                 列显隐设置见 columnsSetting.ts 与 src/tableSetting.vue）
  *
@@ -194,10 +194,10 @@ const props = defineProps({
 		type: Boolean,
 		default: true
 	},
-	/** 点击行高亮（el-table highlight-current-row），默认开启 */
+	/** 点击行高亮（el-table highlight-current-row），默认关闭 */
 	highlightCurrent: {
 		type: Boolean,
-		default: true
+		default: false
 	},
 	/** 是否展示列设置入口（需同时提供 setting 预设，否则无预设可切换） */
 	showColumnsSetting: {
