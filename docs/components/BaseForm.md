@@ -263,6 +263,63 @@ const readonly = ref(true)
 </template>
 ```
 
+### 行内模式与项级宽度
+
+<ClientOnly>
+	<div class="demo-block">
+		<BaseForm
+			v-model="inlineWidthFormData"
+			:schema="inlineWidthSchema"
+			inline
+			:inline-width="160"
+		/>
+		<div class="demo-tip">{{ inlineWidthTip }}</div>
+	</div>
+</ClientOnly>
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { BaseFormSchema } from 'hr-base-components-vue3'
+
+const formData = ref<Record<string, unknown>>({ status: 1 })
+
+const schema: BaseFormSchema[] = [
+	{
+		component: 'Input',
+		formItemProp: { prop: 'keyword', label: '关键字' },
+		componentProp: { placeholder: '沿用表单级 160px' }
+	},
+	{
+		component: 'ElSelect',
+		formItemProp: { prop: 'status', label: '状态' },
+		inlineWidth: 110,
+		componentProp: {
+			options: [
+				{ label: '在职', value: 1 },
+				{ label: '离职', value: 2 }
+			]
+		}
+	},
+	{
+		component: 'DatePicker',
+		formItemProp: { prop: 'dateRange', label: '日期区间' },
+		inlineWidth: 280,
+		componentProp: {
+			type: 'daterange',
+			valueFormat: 'YYYY-MM-DD',
+			startPlaceholder: '开始日期',
+			endPlaceholder: '结束日期'
+		}
+	}
+]
+</script>
+
+<template>
+	<BaseForm v-model="formData" :schema="schema" inline :inline-width="160" />
+</template>
+```
+
 ## Props
 
 | 属性名 | 类型 | 默认值 | 说明 |
@@ -591,4 +648,40 @@ const linkageSchema = [
 	{ component: 'ElSelect', formItemProp: { prop: 'dept', label: '部门' }, componentProp: { options: [] } }
 ]
 const linkageFormText = computed(() => JSON.stringify(linkageFormData.value))
+
+/** 行内模式与项级宽度演示：表单级 160px，项级 inlineWidth 优先于表单级 */
+const inlineWidthFormData = ref<Record<string, unknown>>({ keyword: '', status: 1, dateRange: [] })
+const inlineWidthSchema = [
+	{
+		component: 'Input',
+		formItemProp: { prop: 'keyword', label: '关键字', value: '' },
+		componentProp: { placeholder: '沿用表单级 160px' }
+	},
+	{
+		component: 'ElSelect',
+		formItemProp: { prop: 'status', label: '状态' },
+		inlineWidth: 110,
+		componentProp: {
+			options: [
+				{ label: '在职', value: 1 },
+				{ label: '离职', value: 2 }
+			]
+		}
+	},
+	{
+		component: 'DatePicker',
+		formItemProp: { prop: 'dateRange', label: '日期区间' },
+		inlineWidth: 280,
+		componentProp: {
+			type: 'daterange',
+			valueFormat: 'YYYY-MM-DD',
+			startPlaceholder: '开始日期',
+			endPlaceholder: '结束日期'
+		}
+	}
+]
+const inlineWidthTip = computed(
+	() =>
+		`表单级 inlineWidth = 160px；项级覆盖：状态 110px、日期区间 280px（区间类型不再固定 240px）；当前数据：${JSON.stringify(inlineWidthFormData.value)}`
+)
 </script>

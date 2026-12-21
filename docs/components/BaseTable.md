@@ -286,7 +286,7 @@ const total = ref(0)
 | selectionMode | `'multiple' \| 'single'` | `'multiple'` | 选择模式；`single` 只保留最后一次勾选的行，并隐藏表头全选框 |
 | stripe | `boolean` | `true` | 斑马纹 |
 | rowHover | `boolean` | `true` | 行悬停高亮；关闭后覆盖 el-table 默认 hover 背景 |
-| highlightCurrent | `boolean` | `true` | 点击行高亮（`highlight-current-row`） |
+| highlightCurrent | `boolean` | `false` | 点击行高亮（`highlight-current-row`）；默认关闭，传 `true` 开启 |
 | showColumnsSetting | `boolean` | `false` | 是否展示「设置显示列」入口；还需 `setting.simple` / `setting.default` 至少一项非空 |
 | setting | `{ simple?: string[]; default?: string[]; id?: string }` | `{}` | 列显隐预设：`default` 为默认显示；`simple` 为最简预设（锁定不可取消）；未提供 `simple` 时 `default` 中的列同样会被锁定；`id` 是可选的缓存标识后缀（未传 `storageKey` 时生效） |
 | storageKey | `string` | `''` | 外部列设置 localStorage 键：传入时直接作为缓存键（兼容旧用法）；未传时按原宿主规则生成 `${userCode}_${route.path}${setting.id ? '_' + setting.id : ''}`（`userCode` 取自 `sessionStorage.system-userInfo`）；`userCode` 与路由均不可用时为空键、不持久化 |

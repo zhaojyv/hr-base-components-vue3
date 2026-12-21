@@ -82,3 +82,26 @@ body {
 .vp-doc .el-pagination li {
 	margin-top: 0;
 }
+
+/* 在线预览与宿主项目保持一致：抽屉标题栏主色底白字（宿主在全局样式中统一定义，Element Plus 抽屉内部 DOM 不受组件 scoped 样式控制） */
+.el-drawer .el-drawer__header {
+	margin-bottom: 0;
+	padding: 10px 20px;
+	background-color: var(--el-color-primary);
+	color: var(--el-color-white);
+}
+
+.el-drawer .el-drawer__title {
+	color: var(--el-color-white);
+	font-size: 14px;
+	line-height: 24px;
+}
+
+.el-drawer .el-drawer__close-btn {
+	color: var(--el-color-white);
+}
+
+.el-drawer .el-drawer__close-btn:hover,
+.el-drawer .el-drawer__close-btn:focus {
+	color: var(--el-color-white);
+}
