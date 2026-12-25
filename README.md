@@ -7,7 +7,7 @@ Vue 3 + Element Plus 的通用基础组件库，提供 34 个 `Base*` 组件，�
 ## 特性
 
 - **Vue 3 + Element Plus**：全部组件为 `script setup` + TypeScript 实现，模板、样式与 Element Plus 2.x 对齐。
-- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 33 个组件（`BasePreview` 为预览工具，通过 `hr-base-components-vue3/preview` 的 `createPreview` 导入），也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
+- **插件式注册 + 具名导出**：`app.use(BaseComponentsVue3)` 全局注册 34 个组件（含 `BasePreview`，同时支持组件式与 `createPreview` 命令式调用，可从主入口或 `hr-base-components-vue3/preview` 导入），也可 `import { BaseTable } from 'hr-base-components-vue3'` 具名使用。
 - **按需产物 + 自动导入**：`preserveModules` 构建，每组件独立模块与独立 CSS，具名导入支持 tree-shaking；内置 `unplugin-vue-components` 解析器，模板中直接写 `<BaseXxx>` 即可按需引入。
 - **适配器注入解耦**：9 个适配器键覆盖组织树 / 公司树 / 解密 / 敏感字段 / 员工模糊查询 / 单位查询，库内不写死接口地址与数据结构之外的宿主依赖。
 - **未注入时安全降级**：缺失适配器只打印 `console.warn` 并展示空数据或隐藏内容，不抛错、不阻塞页面渲染。
@@ -51,9 +51,9 @@ npm install vue@^3.5 element-plus@^2.14 @element-plus/icons-vue@^2.3 vue-router@
 
 peer 依赖已按当前版本收窄（vue `^3.5`、element-plus `^2.14`、icons `^2.3.2`、vue-router `^4`），组件仅在 Vue 3.5 / Element Plus 2.14 组合下验证，更早的版本组合不保证可用。`vue-router` 为必需 peer：主入口的 `BaseBack` 会静态引用它。
 
-预览类库为可选 peer（仅使用 `hr-base-components-vue3/preview` 时需要）：
+预览类库为可选 peer（仅使用 `BasePreview` 预览对应文件类型时需要）：
 
-- `@js-preview/pdf`、`@js-preview/docx`、`@js-preview/excel`、`pdf-vue3`、`xgplayer`：使用 `BasePreview` 对应文件类型预览时按需安装；未使用预览入口的宿主无需安装。
+- `@js-preview/pdf`、`@js-preview/docx`、`@js-preview/excel`、`pdf-vue3`、`xgplayer`：使用 `BasePreview` 对应文件类型预览时按需安装；未使用预览功能的宿主无需安装。
 
 ```bash
 # 示例：启用 PDF 分页预览与视频预览
@@ -232,7 +232,7 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 | [BaseCard](docs/components/BaseCard.md) | 卡片容器，白底统一内边距，可选操作区 |
 | [BaseCompanyTree](docs/components/BaseCompanyTree.md) | 公司组织树选择，公司节点不可选、仅可选部门 |
 | [BaseDetail](docs/components/BaseDetail.md) | 详情描述列表，schema 驱动，空数据展示空态 |
-| [BaseDialog](docs/components/BaseDialog.md) | 通用弹窗，支持标题 / 底部插槽与内容滚动 |
+| [BaseDialog](docs/components/BaseDialog.md) | 通用弹窗，支持标题 / 底部插槽与内容滚动，默认距顶部 15vh、整体最大高度 70vh |
 | [BaseEmpty](docs/components/BaseEmpty.md) | 空状态组件，基于 `el-empty` 统一空态样式与描述 |
 | [BaseExport](docs/components/BaseExport.md) | 自定义导出组件，请求导出接口并直接下载文件 |
 | [BaseForm](docs/components/BaseForm.md) | schema 驱动的动态表单，内置组件白名单与栅格布局 |
@@ -243,7 +243,7 @@ BaseAuth 是权限树驱动的显隐容器：宿主把权限树通过 `treeData`
 | [BaseInputNumber](docs/components/BaseInputNumber.md) | 数字输入组件，输入时按精度与 min/max 钳制 |
 | [BaseOrgTree](docs/components/BaseOrgTree.md) | 组织架构树，内置输入框触发器与弹窗，首选权限树、无效时回退所属单位树 |
 | [BasePage](docs/components/BasePage.md) | 页面容器组件，统一页面内边距与纵向弹性布局 |
-| [BasePreview](docs/components/BasePreview.md) | 文件预览，支持图片 / PDF / Word / Excel / 视频 / iframe |
+| [BasePreview](docs/components/BasePreview.md) | 文件预览，组件式内嵌 DOM（ref `open` / `close`）与命令式弹窗（`createPreview`，BaseDialog 包裹），支持图片 / PDF / Word / Excel / 视频 / iframe |
 | [BaseQueryEmployeeMultiple](docs/components/BaseQueryEmployeeMultiple.md) | 员工多选组件，远程搜索并回传 `staffCode` / `staffName` |
 | [BaseSearch](docs/components/BaseSearch.md) | 远程搜索下拉组件，按 `api` 取选项并内置防抖 |
 | [BaseSelect](docs/components/BaseSelect.md) | 下拉组件，支持单选 / 多选与自定义 label/value 字段 |
@@ -285,7 +285,7 @@ import { useDialog, useValidator, useDebounce, useThrottle } from 'hr-base-compo
 
 在线地址（GitHub Pages，推送 `main` 或手动触发 `Deploy Docs` 工作流后自动构建部署）：https://zhaojyv.github.io/hr-base-components-vue3/
 
-各组件文档页提供「在线预览」区块（BasePreview 依赖重，需在业务项目中接入）：主题内注册了模拟适配器与 mock 接口（组织树、员工查询、表格分页、统计、导入导出等），无需后端即可直接交互体验组件。
+各组件文档页提供「在线预览」区块（BasePreview 的 PDF / Office / 视频依赖较重，需在业务项目中接入）：主题内注册了模拟适配器与 mock 接口（组织树、员工查询、表格分页、统计、导入导出等），无需后端即可直接交互体验组件。
 
 ```bash
 pnpm docs:dev      # 启动文档站开发服务（http://localhost:5173/hr-base-components-vue3/）
@@ -297,7 +297,7 @@ pnpm docs:preview  # 本地预览构建产物
 
 ## 新增组件
 
-创建 `src/components/BaseXxx/index.vue` 后无需手动修改注册表：`src/components/index.ts` 由 `scripts/generate-components-index.mjs` 扫描 `src/components/Base*/index.vue` 自动生成，`dev` / `docs:dev` / `docs:build` / `build` / `typecheck` 前都会执行，也可手动运行 `pnpm gen:components`。`BasePreview` 通过 `preview` 入口单独导出，目录中没有 `index.vue`，因此不参与全局注册。
+创建 `src/components/BaseXxx/index.vue` 后无需手动修改注册表：`src/components/index.ts` 由 `scripts/generate-components-index.mjs` 扫描 `src/components/Base*/index.vue` 自动生成，`dev` / `docs:dev` / `docs:build` / `build` / `typecheck` 前都会执行，也可手动运行 `pnpm gen:components`。`BasePreview`（`src/components/BasePreview/index.vue`）同样参与全局注册；命令式 `createPreview` 与 `PreviewOptions` / `BasePreviewInstance` 类型由主入口和 `preview` 入口共同导出，预览类库保持动态加载，不进入主入口静态依赖图。
 
 ## playground 本地开发
 
@@ -327,7 +327,7 @@ pnpm dev
 | --- | --- |
 | `index.js` | ES Module 入口，对应 `package.json` 的 `main` / `module` / `exports["."]` |
 | `resolver.js` | `unplugin-vue-components` 解析器，对应 `exports["./resolver"]` |
-| `preview.js` | 文件预览独立入口（`createPreview`），对应 `exports["./preview"]` |
+| `preview.js` | 文件预览独立入口（`BasePreview` 组件与 `createPreview`），对应 `exports["./preview"]` |
 | `svg-icons.js` | 内置 SVG 图标注册入口（副作用模块），对应 `exports["./svg-icons"]` |
 | `components/<组件名>/index.js` | 每组件独立模块（`index3.js` 为 SFC 包装层），消费端 tree-shaking 的最小粒度 |
 | `components/<组件名>/index.css` | 组件级样式（无样式组件为空文件），供自动导入按需引入 |

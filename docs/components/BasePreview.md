@@ -1,6 +1,6 @@
 # BasePreview 文件预览
 
-文件在线预览工具：调用 `createPreview(options)` 按文件类型动态挂载对应的预览弹窗，支持图片、PDF（整篇 / 分页）、Word（docx）、Excel（xlsx）、视频（mp4）与 iframe 内嵌；暂不支持的类型引导下载查看。预览重依赖全部为可选 peer，且通过独立入口 `hr-base-components-vue3/preview` 使用，不进入主入口组件图。
+文件预览：支持组件式内嵌预览与命令式弹窗预览。组件式通过 `<BasePreview ref="previewRef" />` 配合 `ref.open(options)` / `ref.close()` 使用，预览内容直接渲染在组件所在的 DOM 位置；命令式 `createPreview(options)` 使用 `BaseDialog` 包裹内嵌预览弹出弹窗。两者共用同一套校验与类型分发，支持图片、PDF（整篇 / 分页）、Word（docx）、Excel（xlsx / xls）、视频（mp4）与 iframe 内嵌；暂不支持的类型引导下载查看。预览重依赖全部为可选 peer 且动态加载，不进入主入口静态依赖图。
 
 ## 在线预览
 
@@ -13,32 +13,36 @@
 pnpm add @js-preview/pdf @js-preview/docx @js-preview/excel pdf-vue3 xgplayer
 ```
 
-**入口**：从独立子路径导入，避免主入口被打包进 PDF / Office 解析器：
+**入口**：主入口与独立子路径都导出 `BasePreview`、`createPreview` 及类型（预览重依赖保持动态加载，不会进入主入口静态依赖图）：
 
 ```ts
-import { createPreview } from 'hr-base-components-vue3/preview'
-import type { PreviewOptions } from 'hr-base-components-vue3/preview'
+// 主入口
+import { BasePreview, createPreview } from 'hr-base-components-vue3'
+import type { BasePreviewInstance, PreviewOptions } from 'hr-base-components-vue3'
 
-createPreview({
-	fileUrl: 'https://example.com/files/report.pdf',
-	fileName: '考勤报表.pdf'
-})
+// 独立子路径（导出内容与主入口一致）
+import { BasePreview, createPreview } from 'hr-base-components-vue3/preview'
 ```
 
 > 未安装某类型依赖时，打开该类型会提示「预览组件加载失败」，其它类型不受影响。
 
 ## 适用场景
 
-- 列表 / 详情中的「附件」「证明材料」「导出结果」需要点击后弹窗在线预览；
+- 页面中固定区域需要直接嵌入附件预览（组件式，由父容器控制大小）；
+- 列表 / 详情中的「附件」「证明材料」「导出结果」点击后弹窗在线预览（命令式 `createPreview`，底层使用 [BaseDialog](./BaseDialog.md)）；
 - 附件既有图片、PDF，也有 Word / Excel / 视频，希望用一处调用按扩展名自动分发；
-- PDF 需要按页翻看（`limit: true`），或需要「保存」把文件下载下来；
+- PDF 需要按页翻看（`limit: true`，底部带页码器）；
 - 第三方系统提供的在线预览页（如 OA 文档预览服务）需要 iframe 内嵌或新窗口打开。
 
 ## 基础用法
 
+### 命令式（BaseDialog 弹窗）
+
+在脚本中直接调用 `createPreview(options)`，无需在模板中放置组件；内部用 `BaseDialog`（标题「预览」、宽度 90%、底部「关闭」）包裹内嵌 `BasePreview`：
+
 ```vue
 <script setup lang="ts">
-import { createPreview } from 'hr-base-components-vue3/preview'
+import { createPreview } from 'hr-base-components-vue3'
 
 const file = { fileUrl: 'https://example.com/files/report.pdf', fileName: '考勤报表.pdf' }
 </script>
@@ -48,9 +52,101 @@ const file = { fileUrl: 'https://example.com/files/report.pdf', fileName: '考�
 </template>
 ```
 
+在线预览（图片地址使用内联 `data:`，不依赖外部资源）：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-button
+				type="primary"
+				@click="openCommandPreview"
+			>
+				命令式打开图片预览
+			</el-button>
+		</div>
+		<div class="demo-tip">{{ commandPreviewTip }}</div>
+	</div>
+</ClientOnly>
+
+### 组件式（ref 内嵌 DOM）
+
+模板中放置一个 `BasePreview` 实例，`ref.open(options)` 后预览内容直接渲染在该组件所在的 DOM 位置（不创建弹窗）；`ref.close()` 清空预览内容并触发 `closed`。组件撑满父容器宽高，宿主需要给容器提供高度：
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { BasePreview } from 'hr-base-components-vue3'
+import type { BasePreviewInstance } from 'hr-base-components-vue3'
+
+const previewRef = ref<BasePreviewInstance | null>(null)
+
+function openPreview(): void {
+	previewRef.value?.open({
+		fileUrl: 'https://example.com/files/report.pdf',
+		fileName: '考勤报表.pdf'
+	})
+}
+
+function closePreview(): void {
+	previewRef.value?.close()
+}
+
+function handleClosed(): void {
+	// 预览内容被 close() 清理后触发
+}
+</script>
+
+<template>
+	<el-button type="primary" @click="openPreview">查看附件</el-button>
+	<el-button @click="closePreview">清除预览</el-button>
+	<!-- 宿主容器决定预览尺寸，BasePreview 撑满父容器 -->
+	<div style="height: 360px">
+		<BasePreview ref="previewRef" @closed="handleClosed" />
+	</div>
+</template>
+```
+
+在线预览（图片地址使用内联 `data:`，不依赖外部资源）：
+
+<ClientOnly>
+	<div class="demo-block">
+		<div class="demo-row">
+			<el-button
+				type="primary"
+				@click="openComponentPreview"
+			>
+				组件形式打开图片预览
+			</el-button>
+			<el-button
+				:disabled="!componentPreviewOpened"
+				@click="closeComponentPreview"
+			>
+				ref.close() 清除预览
+			</el-button>
+		</div>
+		<div class="previewInlineStage">
+			<BasePreview
+				ref="componentPreviewRef"
+				@closed="handleComponentClosed"
+			/>
+		</div>
+		<div class="demo-tip">{{ componentPreviewTip }}</div>
+	</div>
+</ClientOnly>
+
+如果需要弹窗展示，除了直接使用 `createPreview`，也可以自行用 [BaseDialog](./BaseDialog.md) 包裹内嵌 `BasePreview`（记得给 `BasePreview` 或其容器设置高度）：
+
+```vue
+<BaseDialog v-model="visible" title="预览" width="90%">
+	<BasePreview ref="previewRef" style="height: 50vh" />
+</BaseDialog>
+```
+
 `fileName` 可省略：组件会取 `fileUrl` 路径最后一段（自动剔除 `?` / `#` 后的查询串与哈希）作为文件名；文件名缺扩展名时回退 `fileUrl` 的扩展名补齐。
 
 ## 进阶用法
+
+以下示例以命令式展示，`PreviewOptions` 在组件式 `ref.open(options)` 中完全一致。
 
 ### 1. 按扩展名自动分发（列表附件）
 
@@ -64,19 +160,13 @@ const file = { fileUrl: 'https://example.com/files/report.pdf', fileName: '考�
 			<el-button @click="previewAttachment(demoAttachFiles[2])">查看 说明文档.txt</el-button>
 		</div>
 		<div class="demo-tip">{{ attachTip }}</div>
-		<ImagePreview
-			v-if="imagePreviewTarget"
-			:url="imagePreviewTarget.attachUrl"
-			:name="imagePreviewTarget.attachName"
-			@closed="imagePreviewTarget = null"
-		/>
 	</div>
 </ClientOnly>
 
 > 文档站未内置 PDF / Office / 视频重依赖：本页只用无依赖的图片与 iframe 预览做真实交互，其余类型仅演示按扩展名的分发结果。
 
 ```ts
-import { createPreview } from 'hr-base-components-vue3/preview'
+import { createPreview } from 'hr-base-components-vue3'
 
 function openAttachment(row: { attachUrl: string; attachName: string }) {
 	createPreview({
@@ -87,13 +177,13 @@ function openAttachment(row: { attachUrl: string; attachName: string }) {
 // .png / .jpg / .svg → 图片预览
 // .mp4 → 视频播放器
 // .pdf → PDF 整篇预览
-// .docx / .xlsx → Word / Excel 预览（需对应依赖）
+// .docx / .xlsx / .xls → Word / Excel 预览（需对应依赖）
 // 其它 → 提示「该文件暂不支持在线预览，是否下载后查看此文件?」
 ```
 
 ### 2. PDF 分页预览
 
-`limit` 仅对 PDF 生效：为 `true` 时走 `pdf-vue3` 分页组件（带页码器、翻页与跳页），否则走 `@js-preview/pdf` 整篇滚动预览；两者都带「保存」按钮：
+`limit` 仅对 PDF 生效：为 `true` 时走 `pdf-vue3` 分页组件（带页码器、翻页与跳页），否则走 `@js-preview/pdf` 整篇滚动预览：
 
 <ClientOnly>
 	<div class="demo-block">
@@ -128,12 +218,6 @@ createPreview({ fileUrl, fileName: '考勤月报.pdf' })
 			<el-button @click="openWindowPreview">window 新窗口打开（示例地址）</el-button>
 		</div>
 		<div class="demo-tip">{{ frameTip }}</div>
-		<IframePreview
-			v-if="iframeTarget"
-			:url="iframeTarget.attachUrl"
-			:name="iframeTarget.attachName"
-			@closed="iframeTarget = null"
-		/>
 	</div>
 </ClientOnly>
 
@@ -149,29 +233,42 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 
 ## Props
 
-本入口是函数而非 Vue 组件，没有组件 Props / 事件 / 插槽。`createPreview` 的入参如下（`PreviewOptions`）：
+`BasePreview` 组件本身不接收 props，调用时通过 `ref.open(options)` 传入参数；命令式 `createPreview(options)` 入参相同。`PreviewOptions` 如下：
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | fileUrl | `string` | 是 | 文件地址；支持 http(s)、blob、data 协议，页面内相对地址可用（见「协议与地址」） |
-| fileName | `string` | 否 | 文件名；缺省取 URL 最后一段，用于类型判定、保存文件名与无障碍描述 |
+| fileName | `string` | 否 | 文件名；缺省取 URL 最后一段，用于类型判定与无障碍描述 |
 | type | `'iframe' \| 'window'` | 否 | `iframe` 按内嵌页预览；`window` 直接新窗口打开；不传则按扩展名分发 |
 | limit | `boolean` | 否 | 仅 PDF 生效：`true` 走分页预览（`pdf-vue3`），默认整篇预览 |
 
 ## Events
 
-无。预览弹窗内部有 `closed` 事件链路（外壳 → 预览组件 → 入口卸载容器），但不对外暴露。
+| 事件 | 载荷 | 说明 |
+| --- | --- | --- |
+| closed | — | 组件式：调用 `ref.close()` 清空已展示的预览后触发；命令式不对外暴露（弹窗关闭由内部 `BaseDialog` 的 `closed` 触发容器卸载） |
 
 ## Slots
 
-无。预览弹窗底部按钮为内置（关闭；PDF / Word / Excel / 视频额外提供保存），不接受插槽。
+无。预览内容不接受插槽；PDF 分页预览底部内置页码器。
 
-## 暴露方法
+## 暴露方法与导出
 
-| 导出 | 来源 | 说明 |
+**组件暴露方法**（通过 `ref` 调用）：
+
+| 方法 | 签名 | 说明 |
 | --- | --- | --- |
-| `createPreview(options: PreviewOptions): void` | `hr-base-components-vue3/preview` | 打开预览；无返回值，再次发起预览会先卸载上一个实例 |
-| `PreviewOptions`（类型） | 同上 | 参数类型，宿主可 `import type` |
+| open | `(options: PreviewOptions) => Promise<boolean>` | 在组件所在 DOM 渲染对应预览或新窗口已打开返回 `true`，校验失败、加载失败或暂不支持的类型返回 `false` |
+| close | `() => void` | 清空当前预览并释放子组件资源（解析器 / 播放器销毁）；加载中则取消加载；已有预览时触发 `closed` |
+
+**模块导出**（主入口 `hr-base-components-vue3` 与 `hr-base-components-vue3/preview` 一致）：
+
+| 导出 | 说明 |
+| --- | --- |
+| `BasePreview`（组件） | 内嵌文件预览组件，ref 调用 `open` / `close`，内容渲染在当前 DOM 位置 |
+| `createPreview(options: PreviewOptions): void` | 命令式弹窗预览（`BaseDialog` + 内嵌 `BasePreview`）；无返回值，再次发起预览会先卸载上一个实例 |
+| `PreviewOptions`（类型） | 预览参数类型，宿主可 `import type` |
+| `BasePreviewInstance`（类型） | 组件暴露方法类型（`ref<BasePreviewInstance \| null>(null)`） |
 
 ## 行为与状态
 
@@ -180,12 +277,13 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 | 扩展名 | 预览组件 | 依赖 | 说明 |
 | --- | --- | --- | --- |
 | jpg / jpeg / png / gif / svg / webp / jfif / bmp / dpg | `image.vue` | — | `img` 居中展示，`alt` 取文件名 |
-| mp4 | `video.vue` | `xgplayer` | 内置播放器，支持保存 |
-| pdf | `pdf.vue` | `@js-preview/pdf` | 整篇滚动，支持保存 |
+| mp4 | `video.vue` | `xgplayer` | 内置播放器 |
+| pdf | `pdf.vue` | `@js-preview/pdf` | 整篇滚动 |
 | pdf + `limit: true` | `pdf-page.vue` | `pdf-vue3` | 分页翻看，底部页码器 |
-| docx | `word.vue` | `@js-preview/docx` | 支持保存 |
-| xlsx | `excel.vue` | `@js-preview/excel` | 支持保存 |
-| 其它（含 `xls`、`csv`、无扩展名） | — | — | 确认后新窗口打开下载 |
+| docx | `word.vue` | `@js-preview/docx` | Word 文档预览 |
+| xlsx | `excel.vue` | `@js-preview/excel` | Excel 表格预览 |
+| xls | `excel.vue` | `@js-preview/excel` | Excel 表格预览（组件内部按 xls 转换后渲染） |
+| 其它（含 `csv`、无扩展名） | — | — | 确认后新窗口打开下载 |
 
 **协议与地址**（`isSafeResourceUrl`，白名单 `http:` / `https:` / `blob:` / `data:`）：
 
@@ -195,7 +293,7 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 - 无法被 `URL` 解析的地址一律拒绝；
 - 新窗口（`type: 'window'`、下载兜底）统一使用 `noopener,noreferrer`。
 
-**文件名解析**（`resolveFileName`，判型与保存共用同一字符串）：
+**文件名解析**（`resolveFileName`，判型与展示共用同一字符串）：
 
 1. 优先 `fileName`（去除首尾空格与结尾的点，避免 `report..pdf`）；
 2. 缺省取 `fileUrl` 路径最后一段（先剔除 `?` / `#` 之后的内容）；
@@ -209,57 +307,62 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 - **同源地址**不追加 `allow-same-origin`：`allow-scripts` + `allow-same-origin` 会让被嵌页获得宿主同源权限（可访问父页面 DOM / 存储），因此同源时主动收紧；
 - `iframe` 的 `title` 取文件名（缺省「文件预览」），便于无障碍识别。
 
-**弹窗外壳**（所有类型共用 `PreviewShell`）：`el-dialog`、标题固定「预览」、`append-to-body`、`destroy-on-close`、宽度 `90%`；内容区固定 `70vh` 且 `overflow: auto`；`url` 为空时展示 `BaseEmpty` 空态；底部默认只有「关闭」按钮（`footer` 插槽可传入 `close` 方法）；关闭时先清空内部地址再抛出 `closed`，避免图片 / iframe 在退场动画中继续加载。
+**内嵌外壳**（所有类型共用 `PreviewShell`）：不包含弹窗；根容器 `width: 100%; height: 100%` 纵向 flex 布局，内容区占满剩余高度并可滚动，`url` 为空时展示 `BaseEmpty` 空态；不内置任何操作按钮（弹窗关闭由外部 `BaseDialog` 负责，内嵌清理由 `ref.close()` 负责）；PDF 分页的页码器通过底部附加栏展示。
 
-**加载态与保存**：
+**命令式弹窗**（`PreviewDialog`）：使用 `BaseDialog`（标题「预览」、宽度 `90%`、底部仅「关闭」按钮）包裹内嵌 `BasePreview`；`BaseDialog` 默认距顶部 `15vh`、整体最大高度 `70vh`，内容区高度 `calc(70vh - 132px)` 与内嵌预览对齐；弹窗关闭动画结束后卸载挂载容器。
 
-| 类型 | 加载态 | 保存 |
-| --- | --- | --- |
-| PDF 整篇 | 初始化即遮罩「文件解析中」，由 `onRendered` 复位、`onError` 复位并提示 | `previewer.save(fileName)` |
-| PDF 分页 | 遮罩直到 `onPdfInit`（回填总页数）或 `onComplete` 兜底 | 无保存（仅页码器） |
-| Word / Excel | `preview()` 的 Promise settle 后复位（成功与失败都复位） | `previewer.save(fileName)` |
-| 视频 | 无遮罩 | XHR 拉 Blob 后 `downloadFile(blob, fileName)` |
-| 图片 / iframe | 无遮罩 | 无保存 |
+**加载态**：
+
+| 类型                 | 加载态                                                                 |
+| -------------------- | ---------------------------------------------------------------------- |
+| PDF 整篇             | 初始化即遮罩「文件解析中」，由 `onRendered` 复位、`onError` 复位并提示 |
+| PDF 分页             | 遮罩直到 `onPdfInit`（回填总页数）或 `onComplete` 兜底                 |
+| Word / Excel         | `preview()` 的 Promise settle 后复位（成功与失败都复位）               |
+| 视频 / 图片 / iframe | 无遮罩                                                                 |
 
 **卸载与清理**：
 
 - 预览组件按需 `import()` 动态加载，首次打开某类型才加载对应依赖；
-- 重复调用会先 `render(null)` 卸载旧实例并移除挂载容器，再挂载新实例（`previewSeq` 序号保证加载中的旧任务不会挂载）；
-- 弹窗 `closed` 后入口在 `nextTick` 中校验容器身份再卸载，避免旧实例关闭误销毁新预览；
-- PDF / Word / Excel 在 `@closed` 与 `onBeforeUnmount` 两处都释放预览器（入口直接卸载时 `@closed` 不会触发）；
-- 视频在卸载时销毁播放器并中断保存用的 XHR，关闭后不会继续后台下载。
+- 组件式：`open()` 动态加载并渲染对应预览组件到当前 DOM，重复调用会先卸载当前预览再加载新组件；`close()` 清空内容并卸载子组件，已有预览时触发 `closed`；加载中调用 `close()` 或宿主卸载时按序号丢弃旧加载任务；宿主组件卸载时自动清理当前预览；
+- 命令式：挂载 `PreviewDialog` 到独立容器；重复调用会先卸载旧实例并移除挂载容器，再挂载新实例（`previewSeq` 序号保证加载中的旧任务不会挂载）；`BaseDialog` 关闭动画结束触发 `closed` 后入口在 `nextTick` 中校验容器身份再卸载，避免旧实例关闭误销毁新预览；
+- PDF / Word / Excel 在 `onBeforeUnmount` 中释放预览器；
+- 视频在卸载时销毁播放器，关闭后不会继续播放。
 
 **失败处理**：
 
 | 场景 | 表现 |
 | --- | --- |
-| 依赖未安装 | 动态加载失败，`console.error` + 提示「预览组件加载失败，请确认已安装对应的预览依赖」；不挂载残缺弹窗 |
+| 依赖未安装 | 动态加载失败，`console.error` + 提示「预览组件加载失败，请确认已安装对应的预览依赖」；不挂载残缺预览 |
 | PDF 整篇解析失败 | `@js-preview/pdf` 的解析失败只通过 `onError` 回调抛出，复位遮罩并提示「PDF 文件解析失败」 |
 | PDF 分页加载失败 | 监听 `on-error`：复位遮罩、隐藏页码器并提示「PDF 文件解析失败」 |
 | Word / Excel 解析失败 | `preview()` rejection 统一捕获：提示「Word / Excel 文件解析失败」并复位遮罩 |
-| 视频保存下载失败 | XHR 的 `error` / `abort` / `timeout` 全部 reject 并提示，不会无限等待 |
 | SSR | `typeof window === 'undefined'` 时直接返回，无任何提示 |
 
 ## 常见问题（FAQ）
 
 | 问题 | 结论 |
 | --- | --- |
-| 为什么文档站没有在线演示？ | 依赖 `@js-preview/*`、`pdf-vue3`、`xgplayer` 等可选 peer，文档站不内置，按本节接入说明在业务项目中使用 |
+| 组件式和命令式怎么选？ | 组件式通过 `<BasePreview ref>` 把预览内容直接嵌入当前 DOM，随宿主卸载自动清理，适合页面内固定区域预览或需要 `closed` 事件、主动 `close()` 的场景；命令式 `createPreview` 用 `BaseDialog` 弹窗展示，适合列表点击等脚本调用 |
+| 组件式预览不显示 / 没有高度？ | `BasePreview` 撑满父容器（`width/height: 100%`），请在父容器或组件本身设置高度，如 `<div style="height: 360px"><BasePreview ref="previewRef" /></div>`；命令式弹窗由内部自动设置内容区高度 |
+| 组件式怎么关闭？ | 调用 `ref.close()` 清空预览内容并触发 `closed`；组件式没有弹窗关闭按钮；需要弹窗时用 `createPreview` 或用 `BaseDialog` 包裹 |
+| 弹窗预览如何自定义标题 / 底部按钮？ | 自行使用 [BaseDialog](./BaseDialog.md) 包裹 `<BasePreview ref>`，并通过 `ref.open(options)` 加载内容 |
+| 组件式能同时打开多个预览吗？ | 同一 `BasePreview` 实例同一时刻只保留一个预览，重复 `open()` 会先卸载前一个；需要并行预览可放置多个实例 |
+| 为什么 PDF / Office / 视频没有在线演示？ | 依赖 `@js-preview/*`、`pdf-vue3`、`xgplayer` 等可选 peer，文档站不内置，按本节接入说明在业务项目中使用；图片与 iframe 提供在线预览 |
 | 必须安装全部依赖吗？ | 不必，用到哪种类型装哪种；未安装时只有该类型提示加载失败 |
 | 图片预览要额外依赖吗？ | 不需要，图片与 iframe 预览无第三方依赖 |
-| 传 `fileName` 不带扩展名会怎样？ | 自动回退 `fileUrl` 的扩展名补齐，正常预览并按补全后的名字保存 |
+| 传 `fileName` 不带扩展名会怎样？ | 自动回退 `fileUrl` 的扩展名补齐，正常预览 |
 | 相对地址能预览吗？ | 能，按当前页面地址解析为 http(s) 后通过协议校验 |
 | `blob:` / `data:` 地址支持吗？ | 支持；`javascript:`、`file:` 等被白名单拒绝 |
 | `limit` 对 Word / Excel 生效吗？ | 不生效，仅 PDF 使用 |
-| 同时打开多个附件会叠加弹窗吗？ | 不会，需要弹窗的预览同一时刻只保留一个，再次发起会先卸载前一个 |
-| 关闭弹窗后解析器还在占用内存吗？ | 不会，关闭与卸载两条路径都会 `destroy()` 预览器（视频还会中断下载） |
+| 同时打开多个附件会叠加弹窗吗？ | 不会，命令式全局同一时刻只保留一个弹窗预览，组件式同一实例只保留一个；再次发起预览会先卸载前一个 |
+| 关闭预览后解析器还在占用内存吗？ | 不会，关闭 / 清空 / 卸载都会卸载子组件并 `destroy()` 预览器（视频播放器同步销毁） |
 | 跨域 iframe 预览页能带登录态吗？ | 能，跨域地址保留了 `allow-same-origin`，被嵌页可使用自身 Cookie / 存储；同源地址为安全起见移除了该能力 |
-| 支持 `xls` / `csv` 吗？ | 暂不支持（只识别 `xlsx`），会提示下载后查看 |
+| 支持 `xls` / `csv` 吗？ | 支持 `xls`（组件内部按 xls 转换后渲染）；不支持 `csv`，会提示下载后查看 |
 | Windows 上 `file:` 协议的本地文件能预览吗？ | 不能，协议白名单不含 `file:` |
 
 ## 相关组件
 
-- [BaseDialog](./BaseDialog.md)：需要自定义预览弹窗（标题、底部按钮、内容滚动）时的基础弹窗；
+- [BaseDialog](./BaseDialog.md)：弹窗容器（默认距顶部 15vh、整体最大高度 70vh），命令式预览与自定义预览弹窗均基于它；
 - [useDialog](../hooks/useDialog.md)：命令式弹窗方案，适合把「预览 + 操作」封装为一个内容组件；
 - [BaseEmpty](./BaseEmpty.md)：预览地址为空时 `PreviewShell` 展示的空态；
 - [BaseTable](./BaseTable.md)：附件列表中用列插槽放「查看附件」按钮。
@@ -267,9 +370,8 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
-// 文档站未安装 PDF / Office / 视频重依赖，这里直接复用无依赖的图片 / iframe 预览外壳做安全占位
-import ImagePreview from '../../src/components/BasePreview/components/image.vue'
-import IframePreview from '../../src/components/BasePreview/components/iframe.vue'
+import { createPreview } from '../../src/components/BasePreview/command'
+import type { BasePreviewInstance } from '../../src/components/BasePreview/types'
 import { getFileExtension, isImage, resolveFileName } from '../../src/components/BasePreview/utils'
 
 interface DemoAttachFile {
@@ -291,6 +393,34 @@ const demoIframeUrl =
 		'<html><body style="font-family: sans-serif; padding: 24px"><h2>iframe 内嵌预览</h2><p>该页面由 data: 地址提供，未依赖任何外部服务；关闭弹窗即可结束预览。</p></body></html>'
 	)
 
+/** 命令式演示：直接调用 createPreview（图片地址内联 data:，不依赖外部资源） */
+const commandPreviewTip = ref('（点击按钮体验 createPreview 命令式调用）')
+
+function openCommandPreview(): void {
+	createPreview({ fileUrl: demoImageUrl, fileName: '考勤统计.png' })
+	commandPreviewTip.value = '已调用 createPreview 打开图片预览（BaseDialog 弹窗包裹内嵌 BasePreview）'
+}
+
+/** 组件形式演示：通过 ref.open / ref.close 内嵌渲染，不创建弹窗 */
+const componentPreviewRef = ref<BasePreviewInstance | null>(null)
+const componentPreviewOpened = ref(false)
+const componentPreviewTip = ref('（点击按钮体验组件形式 ref.open 内嵌预览）')
+
+async function openComponentPreview(): Promise<void> {
+	const opened = await componentPreviewRef.value?.open({ fileUrl: demoImageUrl, fileName: '考勤统计.png' })
+	componentPreviewOpened.value = !!opened
+	componentPreviewTip.value = opened ? '已通过 ref.open() 内嵌渲染图片预览（未创建弹窗）' : '打开失败'
+}
+
+function closeComponentPreview(): void {
+	componentPreviewRef.value?.close()
+	componentPreviewTip.value = '已调用 ref.close()，预览内容已清除并触发 closed'
+}
+
+function handleComponentClosed(): void {
+	componentPreviewOpened.value = false
+}
+
 /** 按扩展名自动分发演示：图片真实打开，其余类型只演示分发结果 */
 const demoAttachFiles: DemoAttachFile[] = [
 	{ attachUrl: demoImageUrl, attachName: '考勤统计.png' },
@@ -298,15 +428,14 @@ const demoAttachFiles: DemoAttachFile[] = [
 	{ attachUrl: 'https://example.com/files/readme.txt', attachName: '说明文档.txt' }
 ]
 const attachTip = ref('（点击按钮查看按扩展名分发的结果）')
-const imagePreviewTarget = ref<DemoAttachFile | null>(null)
 
 function previewAttachment(file: DemoAttachFile): void {
 	const resolvedName = resolveFileName(file.attachName, file.attachUrl)
 	const extension = getFileExtension(resolvedName)
 	const prefix = `文件名：${resolvedName || '（无法解析）'}；`
 	if (isImage(extension)) {
-		imagePreviewTarget.value = { attachUrl: file.attachUrl, attachName: resolvedName }
-		attachTip.value = `${prefix}扩展名 ${extension} → 图片预览（本页已真实打开预览弹窗）`
+		createPreview({ fileUrl: file.attachUrl, fileName: resolvedName })
+		attachTip.value = `${prefix}扩展名 ${extension} → 图片预览（已通过 createPreview 打开 BaseDialog 弹窗）`
 		return
 	}
 	if (extension === 'pdf') {
@@ -334,12 +463,11 @@ function resolvePdfMode(): void {
 }
 
 /** iframe / window 演示 */
-const iframeTarget = ref<DemoAttachFile | null>(null)
 const frameTip = ref('（点击按钮体验 iframe 内嵌 / 新窗口）')
 
 function openIframePreview(): void {
-	iframeTarget.value = { attachUrl: demoIframeUrl, attachName: '内嵌示例页' }
-	frameTip.value = 'type: iframe → iframe.vue：弹窗内嵌 data: 示例页（同源地址会收紧 sandbox，跨域地址保留 allow-same-origin）'
+	createPreview({ fileUrl: demoIframeUrl, fileName: '内嵌示例页', type: 'iframe' })
+	frameTip.value = 'type: iframe → iframe.vue：BaseDialog 弹窗内嵌 data: 示例页（同源地址会收紧 sandbox，跨域地址保留 allow-same-origin）'
 }
 
 function openWindowPreview(): void {
@@ -347,3 +475,14 @@ function openWindowPreview(): void {
 	frameTip.value = "type: window → window.open(fileUrl, '_blank', 'noopener,noreferrer')，已在浏览器新窗口打开示例地址"
 }
 </script>
+
+<style scoped>
+.previewInlineStage {
+	height: 320px;
+	margin-top: 12px;
+	border: 1px solid var(--el-border-color);
+	border-radius: 4px;
+	overflow: hidden;
+	background-color: var(--el-fill-color-lighter);
+}
+</style>

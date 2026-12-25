@@ -2,16 +2,13 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2026-12-11 08:45:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-11 08:45:00
+ * @LastEditTime : 2026-12-25 09:00:00
  * @FilePath     : /hr-base-components-vue3/src/components/BasePreview/components/iframe.vue
  * @Description  : iframe 内嵌预览（用于网页/第三方可直接打开的文件）
  *
 -->
 <template>
-	<PreviewShell
-		:url="props.url"
-		@closed="handleClosed"
-	>
+	<PreviewShell :url="props.url">
 		<!--
 			sandbox 说明：跨域预览页需要 allow-same-origin 才能保留自身登录态/存储；
 			但「同源地址 + allow-scripts + allow-same-origin」会让被嵌页获得宿主同源权限，因此同源时移除 allow-same-origin
@@ -32,6 +29,19 @@ import PreviewShell from './PreviewShell.vue'
 
 defineOptions({ name: 'IframePreview' })
 
+const props = defineProps({
+	/** 预览地址 */
+	url: {
+		type: String,
+		default: ''
+	},
+	/** 预览文件名（用于 iframe title 无障碍描述） */
+	name: {
+		type: String,
+		default: ''
+	}
+})
+
 /** 是否与宿主同源：同源时不能同时给 allow-scripts 与 allow-same-origin，否则可越权访问父页面 */
 const isSameOrigin = computed<boolean>(() => {
 	if (typeof window === 'undefined') return false
@@ -48,29 +58,6 @@ const sandboxTokens = computed<string>(() => {
 	if (!isSameOrigin.value) tokens.push('allow-same-origin')
 	return tokens.join(' ')
 })
-
-const props = defineProps({
-	/** 预览地址 */
-	url: {
-		type: String,
-		default: ''
-	},
-	/** 预览文件名（用于 iframe title 无障碍描述） */
-	name: {
-		type: String,
-		default: ''
-	}
-})
-
-const emit = defineEmits<{
-	/** 弹框关闭完成：由入口卸载容器 */
-	closed: []
-}>()
-
-/** 关闭后由外壳清空地址（卸载 iframe 连接），这里只上报给入口 */
-const handleClosed = (): void => {
-	emit('closed')
-}
 </script>
 
 <style scoped lang="scss">

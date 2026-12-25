@@ -11,33 +11,16 @@
 	<PreviewShell
 		:url="props.url"
 		:loading="loading"
-		@closed="handleClosed"
 	>
 		<div
 			ref="wordRef"
 			class="previewContainer"
 		></div>
-		<template #footer="{ close }">
-			<el-button
-				type="primary"
-				plain
-				@click="close"
-			>
-				关闭
-			</el-button>
-			<el-button
-				type="primary"
-				@click="handleSave"
-			>
-				保存
-			</el-button>
-		</template>
 	</PreviewShell>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ElButton } from 'element-plus'
 import jsPreviewDocx from '@js-preview/docx'
 import '@js-preview/docx/lib/index.css'
 import PreviewShell from './PreviewShell.vue'
@@ -50,23 +33,19 @@ const props = defineProps({
 	url: {
 		type: String,
 		default: ''
-	},
-	/** 保存文件名 */
-	name: {
-		type: String,
-		default: ''
 	}
 })
-
-const emit = defineEmits<{
-	/** 弹框关闭完成：由入口卸载容器 */
-	closed: []
-}>()
 
 const loading = ref(false)
 /** 渲染容器：用 ref 代替固定 DOM id，保证多实例互不干扰 */
 const wordRef = ref<HTMLElement | null>(null)
 let docxPreviewer: JsPreviewer | null = null
+
+/** 释放预览器：组件卸载时释放解析资源 */
+const destroyPreviewer = (): void => {
+	docxPreviewer?.destroy()
+	docxPreviewer = null
+}
 
 /**
  * Word 文档预览
@@ -74,6 +53,7 @@ let docxPreviewer: JsPreviewer | null = null
  */
 const init = (url: string): void => {
 	if (!wordRef.value) return
+	destroyPreviewer()
 	loading.value = true
 	const previewer = jsPreviewDocx.init(wordRef.value) as JsPreviewer
 	docxPreviewer = previewer
@@ -90,7 +70,7 @@ watch(
 	() => props.url,
 	async (newVal) => {
 		if (!newVal) return
-		// 弹框内容渲染完成后容器才存在，需等一次 DOM 更新再初始化
+		// 容器渲染完成后才能初始化，需等一次 DOM 更新
 		await nextTick()
 		init(newVal)
 	},
@@ -98,22 +78,6 @@ watch(
 		immediate: true
 	}
 )
-
-const handleSave = (): void => {
-	docxPreviewer?.save(props.name)
-}
-
-/** 释放预览器：关闭与入口直接卸载（render(null)）两条路径都要走到 */
-const destroyPreviewer = (): void => {
-	docxPreviewer?.destroy()
-	docxPreviewer = null
-}
-
-const handleClosed = (): void => {
-	destroyPreviewer()
-	loading.value = false
-	emit('closed')
-}
 
 onBeforeUnmount(destroyPreviewer)
 </script>

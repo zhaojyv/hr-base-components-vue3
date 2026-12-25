@@ -2,7 +2,7 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2026-12-11 11:00:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-11 11:00:00
+ * @LastEditTime : 2026-12-25 16:18:04
  * @FilePath     : /hr-base-components-vue3/src/components/BaseDialog/index.vue
  * @Description  : 通用弹窗（Vue3 script setup；自定义标题/底部插槽，内容区内置滚动容器）
  *
@@ -12,7 +12,6 @@
 		destroy-on-close
 		class="BaseDialog"
 		lock-scroll
-		align-center
 		append-to-body
 		:model-value="modelValue"
 		:fullscreen="fullscreen"
@@ -62,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useSlots, type PropType } from 'vue'
+import { computed, ref, useAttrs, useSlots, type PropType } from 'vue'
 import { ElButton, ElDialog, ElScrollbar } from 'element-plus'
 
 defineOptions({ name: 'BaseDialog', inheritAttrs: false })
@@ -165,32 +164,14 @@ const bindAttrs = computed(() => {
 	return result
 })
 
-/** 窗口高度：挂载后监听 resize 重算，窗口尺寸变化时内容区高度同步更新 */
-const windowHeight = ref(typeof document !== 'undefined' ? document.documentElement.offsetHeight : 0)
-
-function updateWindowHeight(): void {
-	windowHeight.value = document.documentElement.offsetHeight
-}
-
-/** 弹窗内容区最大高度：窗口高度减去头部与底部占位；无窗口环境（SSR）回落 auto，最小 200px */
+/** 弹窗内容区最大高度：整体最大高度（常规 70vh / 全屏 100vh）扣除头部、内容区上下内边距与底栏占位 */
 const dialogHeight = computed(() => {
-	if (!windowHeight.value) return 'auto'
-	// 底栏占位条件与 #footer 的渲染条件保持一致，避免有底栏时内容区被压缩
-	const height = windowHeight.value - 100 - 48 - (hasFooter.value ? 53 : 0)
-	return `${Math.max(height, 200)}px`
+	const total = props.fullscreen ? '100vh' : '70vh'
+	return hasFooter.value ? `calc(${total} - 132px)` : `calc(${total} - 80px)`
 })
 
 /** 确定按钮处理中：防重复点击 */
 const confirming = ref(false)
-
-onMounted(() => {
-	updateWindowHeight()
-	window.addEventListener('resize', updateWindowHeight)
-})
-
-onBeforeUnmount(() => {
-	window.removeEventListener('resize', updateWindowHeight)
-})
 
 /** 确认：交给调用方回调控制关闭；回调异常时保留弹窗并记录，避免误关与未处理拒绝 */
 async function handleConfirm(): Promise<void> {
@@ -227,7 +208,14 @@ defineExpose({ dialogHeight })
 /* 使用双类名提高特异性，避免依赖样式引入顺序覆盖 el-dialog 默认 padding */
 .el-dialog.BaseDialog {
 	padding: 0;
+	max-height: 70vh;
+	display: flex;
+	flex-direction: column;
+	&.is-fullscreen {
+		max-height: 100vh;
+	}
 	.el-dialog__header {
+		flex-shrink: 0;
 		background-color: var(--el-color-primary);
 		text-align: left;
 		/* 标题区改为 flex 布局，标题才能撑满剩余宽度并正确省略 */
@@ -253,9 +241,17 @@ defineExpose({ dialogHeight })
 		}
 	}
 	.el-dialog__body {
-		padding: 20px;
+		flex: 0 1 auto;
+		min-height: 0;
+		padding: 0;
+		box-sizing: border-box;
+		overflow: hidden;
+		.el-scrollbar__view {
+			padding: 20px;
+		}
 	}
 	.el-dialog__footer {
+		flex-shrink: 0;
 		padding: 10px 20px;
 		display: flex;
 		align-items: center;

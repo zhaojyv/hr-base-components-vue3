@@ -1,6 +1,6 @@
 # BaseDialog 通用弹窗
 
-基于 `el-dialog` 的通用弹窗：支持 v-model 控制显隐、自定义标题 / 底部插槽、内容区内置滚动容器；默认提供「关闭 / 确定」按钮，确定按钮带防重复点击与 loading，也可完全接管底部操作。标题栏使用主色背景，内容区高度按窗口高度自适应。
+基于 `el-dialog` 的通用弹窗：支持 v-model 控制显隐、自定义标题 / 底部插槽、内容区内置滚动容器；默认提供「关闭 / 确定」按钮，确定按钮带防重复点击与 loading，也可完全接管底部操作。标题栏使用主色背景；弹窗默认距顶部 `15vh`，非全屏整体最大高度 `70vh`（全屏为 `100vh`），内容区高度按整体上限自适应。
 
 ## 在线预览
 
@@ -290,10 +290,10 @@ const detailList = ref<{ rowNo: number; message: string }[]>([])
 | confirmText | `string` | `'确定'` | 默认确定按钮文案 |
 | confirm | `((done: () => void) => void \| Promise<void>) \| null` | `null` | 确定回调；入参为关闭函数，可自行控制关闭时机（如异步保存）。未传时点击确定不关闭 |
 | close | `(() => void) \| null` | `null` | 关闭回调：默认关闭按钮 / 右上角关闭 / `confirm` 中调用 `done()` 时触发 |
-| maxHeight | `string \| number` | `'500px'` | 存量契约，当前不参与渲染，内容区高度按窗口高度自适应 |
+| maxHeight | `string \| number` | `'500px'` | 存量契约，当前不参与渲染，内容区高度按整体最大高度 `70vh` 自适应 |
 | showFullscreen | `boolean` | `true` | 存量契约，当前不参与渲染，保留以兼容原使用方法 |
 
-其余属性通过 `$attrs` 透传给 `el-dialog`，例如 `width`、`class`、`style`、`modal-class` 等；`beforeClose` / `onBeforeClose` 被组件拦截，不会透传（关闭流程由组件统一接管）。由于组件固定使用 `align-center`（垂直居中），透传 `top` 不再有明显效果。
+其余属性通过 `$attrs` 透传给 `el-dialog`，例如 `width`、`class`、`style`、`modal-class` 等；`beforeClose` / `onBeforeClose` 被组件拦截，不会透传（关闭流程由组件统一接管）。组件默认距顶部 `15vh`（`el-dialog` 默认值），透传 `top` 可调整顶部距离；非全屏整体最大高度 `70vh`，`fullscreen` 时为 `100vh`。
 
 ## Events
 
@@ -316,9 +316,9 @@ const detailList = ref<{ rowNo: number; message: string }[]>([])
 
 `defineExpose` 仅暴露一个属性，没有可调用方法：
 
-| 属性         | 类型     | 说明                                                       |
-| ------------ | -------- | ---------------------------------------------------------- |
-| dialogHeight | `string` | 内容区最大高度，如 `'612px'`；无窗口环境（SSR）为 `'auto'` |
+| 属性 | 类型 | 说明 |
+| --- | --- | --- |
+| dialogHeight | `string` | 内容区最大高度：有底栏时为 `'calc(70vh - 132px)'`，无底栏时为 `'calc(70vh - 80px)'`；全屏以 `100vh` 为基准 |
 
 ```vue
 <script setup lang="ts">
@@ -328,7 +328,7 @@ const visible = ref(false)
 const dialogRef = ref<InstanceType<typeof BaseDialog> | null>(null)
 
 function logHeight(): void {
-	console.log(dialogRef.value?.dialogHeight) // '612px'
+	console.log(dialogRef.value?.dialogHeight) // 'calc(70vh - 132px)'
 }
 </script>
 
@@ -347,7 +347,6 @@ function logHeight(): void {
 | ----------------------- | -------- | --------------------------------------------- |
 | `destroy-on-close`      | `true`   | 关闭后销毁内容（内部表单状态不保留）          |
 | `lock-scroll`           | `true`   | 弹窗打开时锁定 body 滚动                      |
-| `align-center`          | `true`   | 垂直居中，`top` 失效                          |
 | `append-to-body`        | `true`   | 弹窗节点挂到 `body`，不受父级 `overflow` 影响 |
 | `close-on-click-modal`  | `false`  | 点击遮罩不关闭                                |
 | `close-on-press-escape` | `false`  | ESC 不关闭                                    |
@@ -359,13 +358,13 @@ function logHeight(): void {
 
 **确定流程**：点击确定 → 若 `confirming` 为真直接忽略 → 置 `confirming = true`（按钮 `loading`）→ `await confirm?.(handleClose)` → `emit('confirm')` → `finally` 复位。回调抛错时 `console.error('[BaseDialog] confirm 回调执行失败', error)`，**不触发** `confirm` 事件，弹窗保持打开、按钮恢复可点。未传 `confirm` 时点击确定只触发 `confirm` 事件，不会关闭。
 
-**底栏与高度联动**：`hasFooter = !!($slots.footer || showClose || showConfirm)`，底栏仅在为真时渲染；内容区最大高度 `windowHeight - 100 - 48 - (hasFooter ? 53 : 0)`，最小 `200px`，与底栏条件严格一致，避免有底栏时内容被压缩。窗口尺寸变化时监听 `resize` 重算，组件卸载时移除监听。
+**底栏与高度联动**：`hasFooter = !!($slots.footer || showClose || showConfirm)`，底栏仅在为真时渲染；内容区最大高度为 `calc(70vh - 132px)`（有底栏：扣除头部 40px、内容区上下内边距 40px、底栏 52px）或 `calc(70vh - 80px)`（无底栏），全屏时以 `100vh` 为基准。弹窗整体设置 `max-height: 70vh`（全屏 `100vh`）与纵向 flex 布局，内容超出时在 `el-scrollbar` 内滚动，窗口尺寸变化由 CSS 自动适配。
 
-**样式**：`.el-dialog.BaseDialog`（全局样式 + 双类名提高特异性，避免被引入顺序影响）—— `padding: 0`；标题栏背景 `var(--el-color-primary)`、白字加粗、右侧预留 48px 给关闭按钮；关闭按钮图标白色（含悬停 / 聚焦）；内容区 `padding: 20px`；底栏 `padding: 10px 20px` 并水平居中。
+**样式**：`.el-dialog.BaseDialog`（全局样式 + 双类名提高特异性，避免被引入顺序影响）—— `padding: 0`、`max-height: 70vh`、纵向 flex 布局；标题栏背景 `var(--el-color-primary)`、白字加粗、右侧预留 48px 给关闭按钮；关闭按钮图标白色（含悬停 / 聚焦）；内容区 `padding: 20px`、`overflow: hidden`；底栏 `padding: 10px 20px` 并水平居中。
 
 **状态**：只有「确定处理中」一个内部状态（控制 loading 与防重），没有加载骨架、空态；内容区空态请用 [BaseEmpty](./BaseEmpty.md)。
 
-**生命周期**：`onMounted` 读取窗口高度并注册 `resize`，`onBeforeUnmount` 移除监听；无定时器。
+**生命周期**：不再监听窗口 `resize` 或维护窗口高度状态；无定时器，无卸载副作用。
 
 ## 常见问题（FAQ）
 
@@ -378,8 +377,9 @@ function logHeight(): void {
 | 为什么按 ESC、点击遮罩都关不掉？ | `close-on-press-escape` 与 `close-on-click-modal` 固定为 `false`；关闭请用底部按钮或右上角 × |
 | 能隐藏右上角的 × 吗？ | 不支持。`show-close` 会被本组件的 `showClose` prop 消费（只控制底部按钮），× 始终显示 |
 | 如何只保留一个关闭按钮 / 完全自定义底部？ | 用 `footer` 插槽接管，或 `:show-close="false" :show-confirm="false"` 让底栏整体不渲染 |
-| 弹窗内容太高出现双滚动条怎么办？ | 内容区已是 `el-scrollbar`（最大高度按窗口计算，最小 200px）；内部再放 `height: 100%` 的 `el-table` 等容器时不要再开一层滚动 |
-| 想固定内容区高度，`maxHeight` 为什么无效？ | `maxHeight` 是存量契约，不参与渲染；高度由窗口高度计算，需要固定高度时在默认插槽内自行控制容器 |
+| 弹窗内容太高出现双滚动条怎么办？ | 内容区已是 `el-scrollbar`（整体最大高度 70vh，内容区按 `calc(70vh - 132px)` / `calc(70vh - 80px)` 限制）；内部再放 `height: 100%` 的 `el-table` 等容器时不要再开一层滚动 |
+| 想固定内容区高度，`maxHeight` 为什么无效？ | `maxHeight` 是存量契约，不参与渲染；整体最大高度固定为 70vh（全屏 100vh），需要自定义高度时在默认插槽内自行控制容器 |
+| 弹窗默认位置和最大高度是多少？ | 默认距顶部 `15vh`（可透传 `top` 覆盖），非全屏整体最大高度 `70vh`（全屏 `100vh`），内容超出在内容区滚动 |
 | 关闭后表单数据为什么丢失了？ | 弹窗使用 `destroy-on-close`，关闭即销毁内容；表单状态请放在父组件的 `ref` / `reactive` 里 |
 | 父级直接把 `v-model` 改成 `false` 会触发 `close` 回调吗？ | 不会。只有走内部 `handleClose` 的入口（默认关闭按钮 / 右上角 × / `done()`）才触发 `close` 回调与 `close` 事件；`closed` 在动画结束后仍会照常触发 |
 | 弹窗里能用 `vue-router` / Pinia / inject 吗？ | 可以，弹窗在宿主应用内渲染（只是 DOM 挂到 body）；与 `useDialog` 的独立应用不同 |

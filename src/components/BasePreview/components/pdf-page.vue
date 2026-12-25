@@ -11,7 +11,6 @@
 	<PreviewShell
 		:url="props.url"
 		:loading="loading"
-		@closed="handleClosed"
 	>
 		<PDF
 			:src="props.url"
@@ -60,18 +59,8 @@ const props = defineProps({
 	url: {
 		type: String,
 		default: ''
-	},
-	/** 文件名（保存时使用） */
-	name: {
-		type: String,
-		default: ''
 	}
 })
-
-const emit = defineEmits<{
-	/** 弹框关闭完成：由入口卸载容器 */
-	closed: []
-}>()
 
 const locale = zhCn
 const loading = ref(false)
@@ -118,14 +107,6 @@ const handleError = (error: Error): void => {
 /** 页码变更（滚动/翻页组件回传） */
 const handlePageChange = (page: number): void => {
 	current.value = page
-}
-
-const handleClosed = (): void => {
-	showPage.value = false
-	current.value = 1
-	total.value = 0
-	loading.value = false
-	emit('closed')
 }
 </script>
 

@@ -22,6 +22,7 @@ import BaseImport from './BaseImport/index.vue'
 import BaseInputNumber from './BaseInputNumber/index.vue'
 import BaseOrgTree from './BaseOrgTree/index.vue'
 import BasePage from './BasePage/index.vue'
+import BasePreview from './BasePreview/index.vue'
 import BaseQueryEmployeeMultiple from './BaseQueryEmployeeMultiple/index.vue'
 import BaseSearch from './BaseSearch/index.vue'
 import BaseSelect from './BaseSelect/index.vue'
@@ -58,6 +59,7 @@ export const components: Record<string, Component> = {
 	BaseInputNumber,
 	BaseOrgTree,
 	BasePage,
+	BasePreview,
 	BaseQueryEmployeeMultiple,
 	BaseSearch,
 	BaseSelect,
@@ -94,6 +96,7 @@ export {
 	BaseInputNumber,
 	BaseOrgTree,
 	BasePage,
+	BasePreview,
 	BaseQueryEmployeeMultiple,
 	BaseSearch,
 	BaseSelect,

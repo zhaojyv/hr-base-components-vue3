@@ -13,6 +13,8 @@ export { setBaseAdapters, setBaseTableConfig } from './config'
 export { setTheme, DEFAULT_THEME_COLOR } from './utils/theme'
 export { hexToRgb, rgbToHex, getLightColor, getDarkColor } from './utils/color'
 export * from './components'
+export { createPreview } from './components/BasePreview/command'
+export type { BasePreviewInstance, PreviewOptions } from './components/BasePreview/types'
 export * from './hooks'
 export * from './utils/permission'
 

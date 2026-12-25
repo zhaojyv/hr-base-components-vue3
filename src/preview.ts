@@ -1,6 +1,7 @@
 /*
- * @Description  : 文件预览独立入口（重依赖可选 peer + 子组件动态加载，不进入主入口组件图）
- * 宿主用法：import { createPreview } from 'hr-base-components-vue3/preview'
+ * @Description  : 文件预览独立入口（提供 BasePreview 组件与 createPreview 命令式方法，与主入口一致；重依赖动态加载）
+ * 宿主用法：import { BasePreview, createPreview } from 'hr-base-components-vue3/preview'
  */
-export { createPreview } from './components/BasePreview/index'
-export type { PreviewOptions } from './components/BasePreview/index'
+export { default as BasePreview } from './components/BasePreview/index.vue'
+export { createPreview } from './components/BasePreview/command'
+export type { BasePreviewInstance, PreviewOptions } from './components/BasePreview/types'

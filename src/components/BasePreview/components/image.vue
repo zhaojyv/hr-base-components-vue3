@@ -2,16 +2,13 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2026-12-11 08:45:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-11 08:45:00
+ * @LastEditTime : 2026-12-25 09:00:00
  * @FilePath     : /hr-base-components-vue3/src/components/BasePreview/components/image.vue
- * @Description  : 图片预览（替代外部 ImageViewer：PreviewShell + img，关闭时清空地址）
+ * @Description  : 图片预览（内嵌渲染：PreviewShell + img）
  *
 -->
 <template>
-	<PreviewShell
-		:url="props.url"
-		@closed="handleClosed"
-	>
+	<PreviewShell :url="props.url">
 		<div class="imageBody">
 			<img
 				:src="props.url"
@@ -39,16 +36,6 @@ const props = defineProps({
 		default: ''
 	}
 })
-
-const emit = defineEmits<{
-	/** 弹框关闭完成：由入口卸载容器 */
-	closed: []
-}>()
-
-/** 关闭后由外壳清空地址，这里只上报给入口 */
-const handleClosed = (): void => {
-	emit('closed')
-}
 </script>
 
 <style scoped lang="scss">
