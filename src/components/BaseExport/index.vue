@@ -160,7 +160,9 @@ function handleExport(): void {
 	}
 	request
 		.then(async (res) => {
-			const result = await checkUploadFile(props.dataPath ? (res as Record<string, unknown>)[props.dataPath] : res)
+			const result = await checkUploadFile(
+				props.dataPath ? (res as Record<string, unknown>)[props.dataPath] : res
+			)
 			if (result.success) {
 				ElMessage.success('下载成功')
 				downloadFile(result.data as BlobLike, props.name || `导出文件-${dayjs().format('YYYYMMDDHHmmss')}.xls`)
