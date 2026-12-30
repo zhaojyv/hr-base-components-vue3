@@ -18,7 +18,7 @@
 	>
 		<BasePreview
 			ref="previewRef"
-			class="previewDialogContent"
+			height="calc(70vh - 132px)"
 		/>
 	</BaseDialog>
 </template>
@@ -83,10 +83,3 @@ async function open(options: PreviewOptions): Promise<boolean> {
 
 defineExpose({ open })
 </script>
-
-<style scoped lang="scss">
-/* 与 BaseDialog 内容区最大高度（70vh 扣除头部 40px、内容区上下内边距 40px 与底栏 52px）保持一致 */
-.previewDialogContent {
-	height: calc(70vh - 132px);
-}
-</style>

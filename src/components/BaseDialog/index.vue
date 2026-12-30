@@ -164,10 +164,10 @@ const bindAttrs = computed(() => {
 	return result
 })
 
-/** 弹窗内容区最大高度：整体最大高度（常规 70vh / 全屏 100vh）扣除头部、内容区上下内边距与底栏占位 */
+/** 弹窗内容区最大高度：整体最大高度（常规 70vh / 全屏 100vh）扣除头部与底栏占位（滚动内容上下内边距由滚动容器自身包含） */
 const dialogHeight = computed(() => {
 	const total = props.fullscreen ? '100vh' : '70vh'
-	return hasFooter.value ? `calc(${total} - 132px)` : `calc(${total} - 80px)`
+	return hasFooter.value ? `calc(${total} - 92px)` : `calc(${total} - 40px)`
 })
 
 /** 确定按钮处理中：防重复点击 */

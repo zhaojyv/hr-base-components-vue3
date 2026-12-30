@@ -8,7 +8,10 @@
  *
 -->
 <template>
-	<div class="BasePreview">
+	<div
+		class="BasePreview"
+		:style="containerStyle"
+	>
 		<component
 			:is="previewComponent"
 			v-if="previewComponent"
@@ -20,12 +23,31 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, type Component } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmDownload, isClient, resolvePreview } from './utils'
 import type { PreviewOptions } from './types'
 
 defineOptions({ name: 'BasePreview' })
+
+const props = withDefaults(
+	defineProps<{
+		/** 预览容器宽度（任意 CSS 宽度值） */
+		width?: string
+		/** 预览容器高度（任意 CSS 高度值） */
+		height?: string
+	}>(),
+	{
+		width: '100%',
+		height: '100%'
+	}
+)
+
+/** 容器尺寸：默认撑满父容器（100%），宿主可通过 props 指定 */
+const containerStyle = computed<Record<string, string>>(() => ({
+	width: props.width,
+	height: props.height
+}))
 
 const emit = defineEmits<{
 	/** 预览内容被 close() 清理后触发 */
@@ -108,7 +130,5 @@ defineExpose({ open, close })
 .BasePreview {
 	display: flex;
 	flex-direction: column;
-	width: 100%;
-	height: 100%;
 }
 </style>

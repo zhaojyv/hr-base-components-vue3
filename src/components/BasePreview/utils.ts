@@ -178,6 +178,8 @@ export interface RunPreviewOptions {
 	errorMessage?: string
 	/** 调用结束（成功或失败）后执行，用于复位 loading */
 	onSettled?: () => void
+	/** 已取消（组件卸载 / 重新初始化）时跳过失败提示 */
+	isCancelled?: () => boolean
 }
 
 /**
@@ -191,6 +193,7 @@ export function runPreview(previewer: JsPreviewer, url: string, options: RunPrev
 		options.onSettled?.()
 	}
 	const failed = (error: unknown): void => {
+		if (options.isCancelled?.()) return
 		const message = options.errorMessage || '文件解析失败'
 		console.error(`[BasePreview] ${message}`, error)
 		ElMessage.error(message)
