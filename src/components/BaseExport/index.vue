@@ -76,49 +76,39 @@ const loading = ref(false)
 /** 可下载的数据形态（Blob 构造入参；避免在 ESLint 中出现仅类型存在的 DOM 类型名） */
 type BlobLike = string | ArrayBuffer | Blob
 
-/** JSON 探测大小阈值：错误提示通常很小，≥1MB 的 Blob 直接视为导出文件，避免全量 readAsText（与 utils/download.ts 策略一致） */
-const JSON_PROBE_MAX_SIZE = 1024 * 1024
+/** JSON 嗅探大小阈值：错误提示通常很小，≥10KB 的 Blob 直接视为导出文件，避免大文件读文本（与 utils/download.ts 策略一致） */
+const JSON_PROBE_MAX_SIZE = 10 * 1024
 
-/** 判断响应是导出文件还是后端返回的错误 JSON */
-function checkUploadFile(data: unknown): Promise<{ success: boolean; data?: unknown }> {
-	return new Promise((resolve, reject) => {
-		if (data instanceof Blob) {
-			// 空文件视为无数据，避免下载 0 字节文件并误报成功（与 utils/download.ts 策略一致）
-			if (data.size === 0) {
-				resolve({ success: false, data: null })
-				return
-			}
-			// 大文件跳过文本探测，直接按导出文件处理
-			if (data.size >= JSON_PROBE_MAX_SIZE) {
-				resolve({ success: true, data })
-				return
-			}
-			const reader = new FileReader()
-			reader.onload = (e) => {
-				try {
-					const responseText = String(e.target?.result ?? '')
-					const jsonResponse = JSON.parse(responseText)
-					const hasSuccessFlag = typeof jsonResponse.success === 'boolean'
-					const hasStatusFlag = typeof jsonResponse.status === 'number'
-					// 非业务响应结构，按正常文件处理
-					if (!hasSuccessFlag && !hasStatusFlag) {
-						resolve({ success: true, data })
-						return
-					}
-					const isSuccess = hasSuccessFlag ? jsonResponse.success !== false : jsonResponse.status === 0
-					resolve(isSuccess ? { success: true, data } : { success: false, data: jsonResponse })
-				} catch {
-					resolve({ success: true, data })
-				}
-			}
-			reader.onerror = (error) => {
-				reject(error)
-			}
-			reader.readAsText(data)
-		} else {
-			resolve({ success: false, data })
+/** 判断响应是导出文件还是后端返回的错误 JSON（兼容外层网关信封 + 内层业务信封的双层结构） */
+async function checkUploadFile(data: unknown): Promise<{ success: boolean; data?: unknown; message?: string }> {
+	// 空文件视为无数据，避免下载 0 字节文件并误报成功（与 utils/download.ts 策略一致）
+	if (!(data instanceof Blob)) return { success: false, data }
+	if (data.size === 0) return { success: false, data: null }
+	// 大文件跳过文本探测，直接按导出文件处理
+	if (data.size >= JSON_PROBE_MAX_SIZE) return { success: true, data }
+	try {
+		const json = JSON.parse(await data.text()) as Record<string, unknown>
+		// 网关双层响应：外层 code/success，内层 data 携带业务信封
+		const inner = (json.data && typeof json.data === 'object' ? json.data : null) as Record<string, unknown> | null
+		const failed = (o: Record<string, unknown> | null) =>
+			!!o && (o.success === false || (typeof o.status === 'number' && o.status !== 0))
+		// 顶层或内层出现业务失败标识即报错；其余（含非信封 JSON）按导出文件处理
+		if (!failed(json) && !failed(inner)) return { success: true, data }
+		// 错误文案内层优先：内层是业务真实错误，外层只是网关成功文案
+		return {
+			success: false,
+			data: json,
+			message:
+				(inner?.message as string) ||
+				(inner?.msg as string) ||
+				(json.message as string) ||
+				(json.msg as string) ||
+				'下载失败'
 		}
-	})
+	} catch {
+		// 非 JSON 内容，按导出文件处理
+		return { success: true, data }
+	}
 }
 
 /** 触发浏览器下载 */
@@ -170,17 +160,14 @@ function handleExport(): void {
 	}
 	request
 		.then(async (res) => {
-			const response = res as Record<string, unknown>
-			const result = await checkUploadFile(props.dataPath ? response[props.dataPath] : res)
+			const result = await checkUploadFile(props.dataPath ? (res as Record<string, unknown>)[props.dataPath] : res)
 			if (result.success) {
 				ElMessage.success('下载成功')
 				downloadFile(result.data as BlobLike, props.name || `导出文件-${dayjs().format('YYYYMMDDHHmmss')}.xls`)
 				props.callback && isFunc(props.callback) && props.callback()
-			} else {
-				const errorData = result.data as
-					{ message?: string; msg?: string; data?: { message?: string } } | undefined
-				ElMessage.error(errorData?.message || errorData?.msg || errorData?.data?.message || '下载失败')
+				return
 			}
+			ElMessage.error(result.message || '下载失败')
 		})
 		.catch((error: { message?: string }) => {
 			ElMessage.error(error.message || '导出失败')
