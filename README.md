@@ -62,7 +62,7 @@ npm install pdf-vue3@^2.0 xgplayer@^3.0
 
 `dayjs` 是组件库自带依赖（`^1.11.23`），随包安装，宿主无需额外声明。
 
-Excel 预览的格式转换与数字格式转写依赖（`exceljs` / `ssf` / `@e965/xlsx`）已随组件库打包进 Excel 预览动态 chunk，宿主无需单独安装，也不进入主入口静态依赖图。
+Excel 预览的数字格式转写库 `ssf` 已随组件库打包进 Excel 预览动态 chunk（`exceljs` 仅作类型引用，运行时复用 `@js-preview/excel` 内置实现）；`.xls` 样式还原使用的 `@e965/xlsx` 也随库按需动态加载，宿主均无需单独安装，也不进入主入口静态依赖图。
 
 ## 主题色
 
@@ -336,7 +336,7 @@ pnpm dev
 | `style.css` | 全量样式（所有组件 CSS 汇总），对应 `style` 字段与 `exports["./dist/style.css"]` |
 | `index.d.ts` | 类型入口；`config.d.ts`、`resolver.d.ts`、`components/`、`types/`、`utils/` 为对应的类型声明目录 |
 
-- `vue`、`element-plus`、`@element-plus/icons-vue`、`dayjs`、`vue-router` 以及 BasePreview 的预览类库均为 external，不打入产物，由宿主提供；Excel 格式转换库（`exceljs` / `ssf` / `@e965/xlsx`）已打进按需加载的 Excel 预览动态 chunk，随组件库产物分发。
+- `vue`、`element-plus`、`@element-plus/icons-vue`、`dayjs`、`vue-router` 以及 BasePreview 的预览类库均为 external，不打入产物，由宿主提供；Excel 预览动态 chunk 内含 `ssf` 与按需动态加载的 `@e965/xlsx`，随组件库产物分发。
 - 发布产物为纯 ESM（不再提供 UMD），Node `require()` 依赖 Node 20.19+/22.12+ 的 require(esm) 支持。
 - 组件内的图片资源在构建时内联为 base64（`assetsInlineLimit`），产物中没有散落的静态资源文件。
 - `typescript` 以 `npm:@typescript/typescript6` 别名安装：`vue-tsc` 与 `vite-plugin-dts` 依赖 TypeScript 的 JS Compiler API，而 TypeScript 7（原生版）暂不提供该 API（官方计划 7.1 起提供），别名写法即 TypeScript 官方给出的 6/7 并行迁移方式。

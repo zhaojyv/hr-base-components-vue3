@@ -1,6 +1,6 @@
 # BasePreview 文件预览
 
-文件预览：支持组件式内嵌预览与命令式弹窗预览。组件式通过 `<BasePreview ref="previewRef" />` 配合 `ref.open(options)` / `ref.close()` 使用，预览内容直接渲染在组件所在的 DOM 位置；命令式 `createPreview(options)` 使用 `BaseDialog` 包裹内嵌预览弹出弹窗。两者共用同一套校验与类型分发，支持图片、PDF（整篇 / 分页）、Word（docx）、Excel（xlsx / xls）、视频（mp4）与 iframe 内嵌；暂不支持的类型引导下载查看。预览渲染类库为可选 peer 且动态加载，Excel 格式转换库（`exceljs` / `ssf` / `@e965/xlsx`）已随组件库打包进 Excel 预览动态 chunk，均不进入主入口静态依赖图。
+文件预览：支持组件式内嵌预览与命令式弹窗预览。组件式通过 `<BasePreview ref="previewRef" />` 配合 `ref.open(options)` / `ref.close()` 使用，预览内容直接渲染在组件所在的 DOM 位置；命令式 `createPreview(options)` 使用 `BaseDialog` 包裹内嵌预览弹出弹窗。两者共用同一套校验与类型分发，支持图片、PDF（整篇 / 分页）、Word（docx）、Excel（xlsx / xls）、视频（mp4）与 iframe 内嵌；暂不支持的类型引导下载查看。预览渲染类库为可选 peer 且动态加载，Excel 数字格式转写库 `ssf` 与 xls 样式还原库 `@e965/xlsx`（`exceljs` 仅类型引用）均已随组件库打包进 Excel 预览动态 chunk，均不进入主入口静态依赖图。
 
 ## 在线预览
 
@@ -13,7 +13,7 @@
 pnpm add @js-preview/pdf @js-preview/docx @js-preview/excel pdf-vue3 xgplayer
 ```
 
-> Excel 预览的格式转换与数字格式转写依赖（`exceljs` / `ssf` / `@e965/xlsx`）已打包进 Excel 预览动态 chunk，宿主无需单独安装。
+> Excel 预览的数字格式转写库 `ssf`、xls 样式还原库 `@e965/xlsx`（`exceljs` 仅类型引用）均已打包进 Excel 预览动态 chunk，宿主无需单独安装；xls 格式先按内置选项转换，再补写填充 / 列宽 / 行高与格式化文本。
 
 **入口**：主入口与独立子路径都导出 `BasePreview`、`createPreview` 及类型（预览重依赖保持动态加载，不会进入主入口静态依赖图）：
 
@@ -237,10 +237,12 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 
 `BasePreview` 组件支持以下尺寸 props（均为可选，默认 `100%`，沿用撑满父容器的约定）：
 
-| 参数   | 类型     | 默认值   | 说明                                                    |
-| ------ | -------- | -------- | ------------------------------------------------------- |
-| width  | `string` | `'100%'` | 预览容器宽度（任意 CSS 宽度值）                         |
-| height | `string` | `'100%'` | 预览容器高度（任意 CSS 高度值）；宿主需保证父容器有高度 |
+| 参数            | 类型      | 默认值       | 说明                                                    |
+| --------------- | --------- | ------------ | ------------------------------------------------------- |
+| width           | `string`  | `'100%'`     | 预览容器宽度（任意 CSS 宽度值）                         |
+| height          | `string`  | `'100%'`     | 预览容器高度（任意 CSS 高度值）；宿主需保证父容器有高度 |
+| fullscreen      | `boolean` | `true`       | 是否显示右上角全屏查看按钮                              |
+| fullscreenTitle | `string`  | `'文件预览'` | 全屏弹窗标题                                            |
 
 调用时通过 `ref.open(options)` 传入预览参数；命令式 `createPreview(options)` 入参相同。`PreviewOptions` 如下：
 
@@ -290,8 +292,8 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 | pdf | `pdf.vue` | `@js-preview/pdf` | 整篇滚动 |
 | pdf + `limit: true` | `pdf-page.vue` | `pdf-vue3` | 分页翻看，底部页码器 |
 | docx | `word.vue` | `@js-preview/docx` | Word 文档预览 |
-| xlsx | `excel.vue` | `@js-preview/excel` | Excel 表格预览（exceljs 转写数字格式后渲染） |
-| xls | `excel.vue` | `@js-preview/excel` | Excel 表格预览（SheetJS 转换 xls 后按 xlsx 流程渲染） |
+| xlsx | `excel.vue` | `@js-preview/excel` | Excel 表格预览（`beforeTransformData` 原地按 numFmt 转写显示文本后渲染） |
+| xls | `excel.vue` | `@js-preview/excel` | Excel 表格预览（走内置 xls 转换选项，并补写 BIFF8 填充 / 列宽 / 行高与格式化文本） |
 | 其它（含 `csv`、无扩展名） | — | — | 确认后新窗口打开下载 |
 
 **协议与地址**（`isSafeResourceUrl`，白名单 `http:` / `https:` / `blob:` / `data:`）：
@@ -316,26 +318,28 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 - **同源地址**不追加 `allow-same-origin`：`allow-scripts` + `allow-same-origin` 会让被嵌页获得宿主同源权限（可访问父页面 DOM / 存储），因此同源时主动收紧；
 - `iframe` 的 `title` 取文件名（缺省「文件预览」），便于无障碍识别。
 
-**内嵌外壳**（所有类型共用 `PreviewShell`）：不包含弹窗；根容器 `width: 100%; height: 100%` 纵向 flex 布局，内容区占满剩余高度并可滚动，`url` 为空时展示 `BaseEmpty` 空态；不内置任何操作按钮（弹窗关闭由外部 `BaseDialog` 负责，内嵌清理由 `ref.close()` 负责）；PDF 分页的页码器通过底部附加栏展示。
+**内嵌外壳**（所有类型共用 `PreviewShell`）：不包含弹窗；根容器 `width: 100%; height: 100%` 纵向 flex 布局，内容区占满剩余高度并可滚动，`url` 为空时展示 `BaseEmpty` 空态；`PreviewShell` 本身不内置操作按钮（弹窗关闭由外部 `BaseDialog` 负责，内嵌清理由 `ref.close()` 负责）；PDF 分页的页码器通过底部附加栏展示。
+
+**全屏查看与缩放**：`fullscreen` 默认 `true`，预览内容加载完成后右上角显示全屏按钮；全屏弹窗复用已加载的预览组件模块，支持 50%–300% 按钮缩放、重置、关闭及 Ctrl/Cmd + 滚轮以光标为锚点缩放；关闭弹窗后销毁全屏预览实例并复位缩放比例。
 
 **命令式弹窗**（`PreviewDialog`）：使用 `BaseDialog`（标题「预览」、宽度 `90%`、底部仅「关闭」按钮）包裹内嵌 `BasePreview`；`BaseDialog` 默认距顶部 `15vh`、整体最大高度 `70vh`，内容区高度 `calc(70vh - 132px)` 与内嵌预览对齐；弹窗关闭动画结束后卸载挂载容器。
 
 **加载态**：
 
-| 类型                 | 加载态                                                                 |
-| -------------------- | ---------------------------------------------------------------------- |
-| PDF 整篇             | 初始化即遮罩「文件解析中」，由 `onRendered` 复位、`onError` 复位并提示 |
-| PDF 分页             | 遮罩直到 `onPdfInit`（回填总页数）或 `onComplete` 兜底                 |
-| Word                 | `preview()` 的 Promise settle 后复位（成功与失败都复位）               |
-| Excel                | 遮罩直到文件拉取、格式转换与 `preview()` settle 完成，成功或失败都复位 |
-| 视频 / 图片 / iframe | 无遮罩                                                                 |
+| 类型                 | 加载态                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| PDF 整篇             | 初始化即遮罩「文件解析中」，由 `onRendered` 复位、`onError` 复位并提示             |
+| PDF 分页             | 遮罩直到 `onPdfInit`（回填总页数）或 `onComplete` 兜底                             |
+| Word                 | `preview()` 的 Promise settle 后复位（成功与失败都复位）                           |
+| Excel                | 遮罩直到解析与 `preview()` settle 完成（xls 另需先拉取样式数据），成功或失败都复位 |
+| 视频 / 图片 / iframe | 无遮罩                                                                             |
 
 **卸载与清理**：
 
 - 预览组件按需 `import()` 动态加载，首次打开某类型才加载对应依赖；
 - 组件式：`open()` 动态加载并渲染对应预览组件到当前 DOM，重复调用会先卸载当前预览再加载新组件；`close()` 清空内容并卸载子组件，已有预览时触发 `closed`；加载中调用 `close()` 或宿主卸载时按序号丢弃旧加载任务；宿主组件卸载时自动清理当前预览；
 - 命令式：挂载 `PreviewDialog` 到独立容器；重复调用会先卸载旧实例并移除挂载容器，再挂载新实例（`previewSeq` 序号保证加载中的旧任务不会挂载）；`BaseDialog` 关闭动画结束触发 `closed` 后入口在 `nextTick` 中校验容器身份再卸载，避免旧实例关闭误销毁新预览；
-- PDF / Word / Excel 在 `onBeforeUnmount` 中释放预览器；Excel 同时按序号丢弃进行中的转换任务并释放临时 blob 地址；
+- PDF / Word / Excel 在 `onBeforeUnmount` 中释放预览器；Excel 同时按序号忽略进行中任务的回调；预览关闭 / 卸载时清理 xls 样式解析缓存；
 - 视频在卸载时销毁播放器，关闭后不会继续播放。
 
 **失败处理**：
@@ -346,7 +350,8 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 | PDF 整篇解析失败 | `@js-preview/pdf` 的解析失败只通过 `onError` 回调抛出，复位遮罩并提示「PDF 文件解析失败」 |
 | PDF 分页加载失败 | 监听 `on-error`：复位遮罩、隐藏页码器并提示「PDF 文件解析失败」 |
 | Word 解析失败 | `preview()` rejection 统一捕获：提示「Word 文件解析失败」并复位遮罩 |
-| Excel 解析失败 | 文件拉取 / 格式转换 / `preview()` 任一失败：提示「Excel 文件解析失败」并复位遮罩（组件卸载或重新初始化后的旧任务静默丢弃） |
+| Excel 解析失败 | `preview()` rejection 统一捕获：提示「Excel 文件解析失败」并复位遮罩（组件卸载或重新初始化后的旧任务静默丢弃） |
+| xls 样式解析 / 增强失败 | 仅降级为无样式预览，不阻塞主流程 |
 | SSR | `typeof window === 'undefined'` 时直接返回，无任何提示 |
 
 ## 常见问题（FAQ）
@@ -368,7 +373,7 @@ createPreview({ fileUrl: 'https://example.com/files/report.pdf', type: 'window' 
 | 同时打开多个附件会叠加弹窗吗？ | 不会，命令式全局同一时刻只保留一个弹窗预览，组件式同一实例只保留一个；再次发起预览会先卸载前一个 |
 | 关闭预览后解析器还在占用内存吗？ | 不会，关闭 / 清空 / 卸载都会卸载子组件并 `destroy()` 预览器（视频播放器同步销毁） |
 | 跨域 iframe 预览页能带登录态吗？ | 能，跨域地址保留了 `allow-same-origin`，被嵌页可使用自身 Cookie / 存储；同源地址为安全起见移除了该能力 |
-| 支持 `xls` / `csv` 吗？ | 支持 `xls`（SheetJS 转 xlsx 后经 exceljs 按数字格式转写）；不支持 `csv`，会提示下载后查看 |
+| 支持 `xls` / `csv` 吗？ | 支持 `xls`（走内置 xls 转换选项，再补写 BIFF8 填充 / 列宽 / 行高与数字格式文本）；不支持 `csv`，会提示下载后查看 |
 | Windows 上 `file:` 协议的本地文件能预览吗？ | 不能，协议白名单不含 `file:` |
 
 ## 相关组件
