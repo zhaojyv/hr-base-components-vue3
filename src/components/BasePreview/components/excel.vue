@@ -2,9 +2,9 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2026-12-11 08:45:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-30 15:35:00
+ * @LastEditTime : 2026-12-30 17:00:00
  * @FilePath     : /hr-base-components-vue3/src/components/BasePreview/components/excel.vue
- * @Description  : Excel（xlsx / xls）预览（@js-preview/excel 渲染；exceljs 转写按 numFmt 格式化的显示文本，样式完整保留）
+ * @Description  : Excel（xlsx / xls）预览（@js-preview/excel 渲染；xls 先补写 BIFF8 样式，beforeTransformData 再按 numFmt 转写显示文本）
  *
 -->
 <template>
@@ -21,14 +21,13 @@
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import jsPreviewExcel from '@js-preview/excel'
 import '@js-preview/excel/lib/index.css'
-import ExcelJS from 'exceljs'
+import type ExcelJS from 'exceljs'
 import SSF from 'ssf'
-import * as XLSX from '@e965/xlsx'
 import PreviewShell from './PreviewShell.vue'
-import { runPreview, type JsPreviewer } from '../utils'
+import { enhanceXlsWorkbook, loadXlsWorkbook } from './xls-style'
+import { getFileExtension, runPreview, type JsPreviewer } from '../utils'
 
 defineOptions({ name: 'ExcelPreview' })
 
@@ -37,20 +36,25 @@ const props = defineProps({
 	url: {
 		type: String,
 		default: ''
+	},
+	/** 文件名（含扩展名，用于判定是否按 xls 转换） */
+	name: {
+		type: String,
+		default: ''
 	}
 })
 
-/** 转写后交给渲染器的 xlsx MIME 类型 */
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+/** ExcelJS.ValueType 数值：仅类型引用 exceljs，避免把整包重复打进预览 chunk（运行时复用 @js-preview/excel 内置实现） */
+const CELL_TYPE_NUMBER = 2
+const CELL_TYPE_DATE = 4
+const CELL_TYPE_FORMULA = 6
 
 const loading = ref(false)
 /** 渲染容器：用 ref 代替固定 DOM id，保证多实例互不干扰 */
 const excelRef = ref<HTMLElement | null>(null)
 let excelPreviewer: JsPreviewer | null = null
-/** 当前初始化任务序号：切换文件或卸载时递增，旧任务按序号丢弃 */
+/** 当前初始化任务序号：切换文件或卸载时递增，旧任务按序号忽略回调 */
 let initSeq = 0
-/** 已创建但尚未释放的临时 blob 地址 */
-let pendingBlobUrl = ''
 
 /** 释放预览器：组件卸载时释放解析资源 */
 const destroyPreviewer = (): void => {
@@ -58,34 +62,28 @@ const destroyPreviewer = (): void => {
 	excelPreviewer = null
 }
 
-/** 释放已创建的临时 blob 地址 */
-const revokePendingBlobUrl = (): void => {
-	if (!pendingBlobUrl) return
-	URL.revokeObjectURL(pendingBlobUrl)
-	pendingBlobUrl = ''
-}
-
 /**
  * 把带数字格式的单元格值替换为按 numFmt 计算出的显示文本。
- * @js-preview/excel 只渲染原始值（如 0.0094），不应用 numFmt（Excel 显示 0.94%），
- * 导致预览与 Excel 显示不一致。此处用 SSF 按单元格格式算出显示文本（Excel 同款口径），
- * 以 exceljs 转写回 xlsx —— exceljs 完整保留填充/字体/边框等样式，观感不丢失。
+ * @js-preview/excel 通过 beforeTransformData 暴露 ExcelJS 工作簿，但渲染时只取原始值
+ * （如 0.0094），不应用 numFmt（Excel 显示 0.94%）；此处用 SSF 按单元格格式算出显示文本
+ * （Excel 同款口径）后原地转写，样式保持不变，同时避免手工二次解析与 xlsx 重写。
  * @param workbook exceljs 工作簿
+ * @returns 转写后的工作簿（beforeTransformData 需返回该对象）
  */
-const applyNumberFormats = (workbook: ExcelJS.Workbook): void => {
+const applyNumberFormats = (workbook: ExcelJS.Workbook): ExcelJS.Workbook => {
 	workbook.eachSheet((sheet) => {
 		sheet.eachRow((row) => {
 			row.eachCell((cell) => {
 				const { type } = cell
 				// 数值/日期：按单元格格式转显示文本
-				if (type === ExcelJS.ValueType.Number || type === ExcelJS.ValueType.Date) {
+				if (type === CELL_TYPE_NUMBER || type === CELL_TYPE_DATE) {
 					const numFmt = cell.numFmt
 					// 无格式或 General：显示与原始值一致，无需转写
 					if (!numFmt || numFmt === 'General') return
 					cell.value = SSF.format(numFmt, cell.value as number | Date)
 					return
 				}
-				if (type === ExcelJS.ValueType.Formula) {
+				if (type === CELL_TYPE_FORMULA) {
 					// 公式单元格一律以缓存结果转写为字符串：共享公式克隆的缓存结果可能是 0 等假值，
 					// cell.value 的拷贝会丢失假值，改用公开的 cell.result 读取；全量转写避免共享公式组
 					// 主格已转写、克隆残留导致写回时主从失配
@@ -97,73 +95,55 @@ const applyNumberFormats = (workbook: ExcelJS.Workbook): void => {
 			})
 		})
 	})
+	return workbook
 }
 
 /**
- * 拉取文件字节（blob: / http(s) / data: 地址均可 fetch）
+ * 构建预览参数：@js-preview/excel 运行时支持 xls 转换选项与 beforeTransformData 钩子，类型声明未覆盖。
+ * xls 文件先补写 BIFF8 样式（填充/列宽/行高/数字格式文本），再统一转写 numFmt 显示文本。
  * @param url 文件地址
+ * @param xls xls 样式解析结果（xlsx 文件为 null）
  */
-const loadFileData = async (url: string): Promise<ArrayBuffer> => {
-	const res = await fetch(url)
-	if (!res.ok) throw new Error(`文件加载失败（${res.status}）`)
-	return res.arrayBuffer()
-}
+const buildOptions = (
+	url: string,
+	xls: Awaited<ReturnType<typeof loadXlsWorkbook>>
+): Parameters<typeof jsPreviewExcel.init>[1] =>
+	({
+		xls: getFileExtension(props.name || url) === 'xls',
+		beforeTransformData: (workbook: ExcelJS.Workbook) => {
+			if (xls) {
+				try {
+					enhanceXlsWorkbook(workbook, xls)
+				} catch (error) {
+					console.error('[BasePreview] xls 样式增强失败，已降级为无样式预览', error)
+				}
+			}
+			return applyNumberFormats(workbook)
+		}
+	}) as unknown as Parameters<typeof jsPreviewExcel.init>[1]
 
 /**
- * 是否 zip 结构的 xlsx：按文件魔数 PK（0x50 0x4B）判定，不依赖扩展名（存在 .xls 实为 xlsx 的文件）
- * @param data 文件字节
- */
-const isZipXlsx = (data: ArrayBuffer): boolean => {
-	const bytes = new Uint8Array(data, 0, Math.min(4, data.byteLength))
-	return bytes[0] === 0x50 && bytes[1] === 0x4b
-}
-
-/**
- * Excel 预览：exceljs 解析（xls / xlsx 统一处理）并按 numFmt 转显示文本后，
- * 输出 xlsx 交给 @js-preview/excel 渲染
+ * Excel 预览初始化
  * @param url 文件地址
  */
 const init = async (url: string): Promise<void> => {
 	if (!excelRef.value) return
 	const seq = ++initSeq
-	revokePendingBlobUrl()
 	destroyPreviewer()
 	loading.value = true
-	const isCancelled = (): boolean => seq !== initSeq
-	const previewer = jsPreviewExcel.init(excelRef.value) as JsPreviewer
+	// xls 先拉取并解析样式（fetch 期间保持 loading），失败按无样式渲染兜底
+	const xls = getFileExtension(props.name || url) === 'xls' ? await loadXlsWorkbook(url) : null
+	if (seq !== initSeq) return
+	const previewer = jsPreviewExcel.init(excelRef.value, buildOptions(url, xls)) as JsPreviewer
 	excelPreviewer = previewer
-	try {
-		const data = await loadFileData(url)
-		if (isCancelled()) return
-		// 真实 BIFF8 .xls（OLE 复合文档）exceljs 读不了，先经 SheetJS 转 xlsx（样式缺失与历史行为一致）；
-		// zip 结构（含扩展名伪装成 .xls 的 xlsx）直接走 exceljs，样式完整保留
-		const source = isZipXlsx(data)
-			? data
-			: XLSX.write(XLSX.read(data, { type: 'array' }), { type: 'array', bookType: 'xlsx' })
-		const workbook = new ExcelJS.Workbook()
-		await workbook.xlsx.load(source)
-		if (isCancelled()) return
-		applyNumberFormats(workbook)
-		const output = await workbook.xlsx.writeBuffer()
-		if (isCancelled()) return
-		const blobUrl = URL.createObjectURL(new Blob([output], { type: XLSX_MIME }))
-		pendingBlobUrl = blobUrl
-		// preview 返回 Promise：失败有提示，成功/失败都复位 loading 并释放临时地址
-		runPreview(previewer, blobUrl, {
-			errorMessage: 'Excel 文件解析失败',
-			isCancelled,
-			onSettled: () => {
-				if (pendingBlobUrl === blobUrl) pendingBlobUrl = ''
-				URL.revokeObjectURL(blobUrl)
-				if (!isCancelled()) loading.value = false
-			}
-		})
-	} catch (error) {
-		if (isCancelled()) return
-		console.error('[BasePreview] Excel 文件解析失败', error)
-		ElMessage.error('Excel 文件解析失败')
-		loading.value = false
-	}
+	// preview 返回 Promise：失败有提示，成功/失败都复位 loading，避免遮罩卡死或出现未捕获拒绝
+	runPreview(previewer, url, {
+		errorMessage: 'Excel 文件解析失败',
+		isCancelled: () => seq !== initSeq,
+		onSettled: () => {
+			if (seq === initSeq) loading.value = false
+		}
+	})
 }
 
 watch(
@@ -172,7 +152,7 @@ watch(
 		if (!newVal) return
 		// 容器渲染完成后才能初始化，需等一次 DOM 更新
 		await nextTick()
-		void init(newVal)
+		await init(newVal)
 	},
 	{
 		immediate: true
@@ -181,7 +161,6 @@ watch(
 
 onBeforeUnmount(() => {
 	initSeq += 1
-	revokePendingBlobUrl()
 	destroyPreviewer()
 })
 </script>
