@@ -2,7 +2,7 @@
  * @Author       : 赵景宇 zhaojingyu@yto.net.cn
  * @Date         : 2026-12-25 09:00:00
  * @LastEditors  : 赵景宇 zhaojingyu@yto.net.cn
- * @LastEditTime : 2026-12-30 16:00:00
+ * @LastEditTime : 2026-12-30 17:07:59
  * @FilePath     : /hr-base-components-vue3/src/components/BasePreview/index.vue
  * @Description  : 文件内嵌预览组件（ref 暴露 open / close，预览内容直接渲染在当前 DOM 位置；内置全屏查看与缩放入口）
  *
@@ -56,7 +56,6 @@
 						<el-button
 							:icon="ZoomOut"
 							circle
-							size="small"
 							:disabled="zoom <= MIN_ZOOM"
 							aria-label="缩小"
 							title="缩小"
@@ -66,21 +65,18 @@
 						<el-button
 							:icon="ZoomIn"
 							circle
-							size="small"
 							:disabled="zoom >= MAX_ZOOM"
 							aria-label="放大"
 							title="放大"
 							@click="changeZoom(ZOOM_STEP)"
 						/>
 						<el-button
-							size="small"
 							@click="resetZoom"
 						>
 							重置
 						</el-button>
 						<el-button
 							type="primary"
-							size="small"
 							@click="fullscreenVisible = false"
 						>
 							关闭
@@ -462,7 +458,7 @@ defineExpose({ open, close })
 .BasePreview-fullscreen__zoom {
 	min-width: 48px;
 	text-align: center;
-	font-size: 13px;
+	font-size: 14px;
 	color: #fff;
 	font-variant-numeric: tabular-nums;
 }
